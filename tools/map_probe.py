@@ -5,12 +5,15 @@ import struct
 import xml.etree.ElementTree as ET
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from urllib.error import URLError
+
+OSM_FALLBACK = "https://overpass.private.coffee/api/interpreter"
 
 LIMIT = 2 * 1024 * 1024
 SOURCES = {
     'OSM': 'https://overpass-api.de/api/interpreter?' + urlencode({'data': '[out:xml][timeout:15];way[highway](34.689,135.499,34.691,135.501);out geom;'}),
     'GSI': 'https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14358/6506.png',
-    'PLATEAU': 'https://api.plateauview.mlit.go.jp/datacatalog/citygml/r:135.5,34.69?types=bldg',
+    'PLATEAU': 'https://api.plateauview.mlit.go.jp/datacatalog/citygml/m:52350420?types=bldg',
 }
 
 def fetch(url):
@@ -58,11 +61,24 @@ def validate(kind, data):
 def probe(get=fetch):
     result = []
     for kind, url in SOURCES.items():
-        try:
-            data = get(url)
-            result.append({'source': kind, 'ok': True, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), **validate(kind, data)})
-        except Exception as exc:
-            result.append({'source': kind, 'ok': False, 'error': type(exc).__name__, 'detail': str(exc)[:300]})
+        urls = [url]
+        if kind == 'OSM':
+            urls.append(OSM_FALLBACK + '?' + url.split('?', 1)[1])
+        attempts = []
+        for endpoint in urls:
+            try:
+                data = get(endpoint)
+                info = validate(kind, data)
+                attempts.append({'endpoint': endpoint, 'ok': True})
+                result.append({'source': kind, 'ok': True, 'endpoint': endpoint, 'attempts': attempts, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), **info})
+                break
+            except Exception as exc:
+                attempts.append({'endpoint': endpoint, 'ok': False, 'error': type(exc).__name__, 'detail': str(exc)[:300]})
+                timeout = isinstance(exc, TimeoutError) or (isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+                if kind == 'OSM' and endpoint == url and timeout:
+                    continue
+                result.append({'source': kind, 'ok': False, 'endpoint': endpoint, 'attempts': attempts, 'error': type(exc).__name__, 'detail': str(exc)[:300]})
+                break
     return result
 
 if __name__ == '__main__':
