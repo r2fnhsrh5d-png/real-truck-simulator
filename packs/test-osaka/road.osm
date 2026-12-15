@@ -1,0 +1,1 @@
+<osm><node id="1" lat="34.69" lon="135.50"/><node id="2" lat="34.691" lon="135.501"/><way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="primary"/></way></osm>
