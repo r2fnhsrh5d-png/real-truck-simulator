@@ -1,0 +1,28 @@
+name: RTS map connectivity (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      free_budget_confirmed:
+        description: 'Confirm available included usage and a zero-overage spending limit'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: rts-map-connectivity
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: ${{ inputs.free_budget_confirmed == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout RTS
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate probe offline
+        run: python3 -m unittest discover -s tests -p test_map_probe.py -v
+      - name: Check map providers
+        run: python3 tools/map_probe.py
