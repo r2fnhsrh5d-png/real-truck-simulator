@@ -23,6 +23,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate probe offline
-        run: python3 -m unittest discover -s tests -p 'test_map_probe*.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Check map providers
-        run: python3 tools/map_probe.py
+        run: python3 tools/map_probe.py --capture-gsi
