@@ -1,0 +1,1 @@
+<core:CityModel xmlns:core="urn:core" xmlns:gml="http://www.opengis.net/gml" xmlns:bldg="urn:bldg"><bldg:Building><gml:posList srsName="urn:ogc:def:crs:EPSG::6697" srsDimension="3">34.69 135.50 2 34.691 135.501 12 34.69 135.501 2</gml:posList></bldg:Building></core:CityModel>
