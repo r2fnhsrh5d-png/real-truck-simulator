@@ -1,4 +1,5 @@
 """Bounded, read-only connectivity probe for the three RTS map sources."""
+import base64
 import hashlib
 import json
 import struct
@@ -10,6 +11,8 @@ from urllib.error import URLError
 OSM_FALLBACK = "https://overpass.private.coffee/api/interpreter"
 
 LIMIT = 2 * 1024 * 1024
+CAPTURE_LIMIT = 256 * 1024
+CAPTURE_CHUNK = 2048
 SOURCES = {
     'OSM': 'https://overpass-api.de/api/interpreter?' + urlencode({'data': '[out:xml][timeout:15];way[highway](34.689,135.499,34.691,135.501);out geom;'}),
     'GSI': 'https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14358/6506.png',
@@ -58,7 +61,7 @@ def validate(kind, data):
         return {'building_files': count, 'validation': 'catalog only'}
     raise ValueError('Unknown source')
 
-def probe(get=fetch):
+def probe(get=fetch, capture=None):
     result = []
     for kind, url in SOURCES.items():
         urls = [url]
@@ -69,6 +72,8 @@ def probe(get=fetch):
             try:
                 data = get(endpoint)
                 info = validate(kind, data)
+                if kind == 'GSI' and capture is not None and len(data) <= CAPTURE_LIMIT:
+                    capture({'source': '国土地理院', 'url': endpoint, 'tile': [14, 14358, 6506], 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'base64': base64.b64encode(data).decode('ascii')})
                 attempts.append({'endpoint': endpoint, 'ok': True})
                 result.append({'source': kind, 'ok': True, 'endpoint': endpoint, 'attempts': attempts, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), **info})
                 break
@@ -81,7 +86,16 @@ def probe(get=fetch):
                 break
     return result
 
+def log_capture(record):
+    payload = record['base64']
+    chunks = [payload[i:i + CAPTURE_CHUNK] for i in range(0, len(payload), CAPTURE_CHUNK)]
+    metadata = {k: v for k, v in record.items() if k != 'base64'}
+    print('RTS_GSI_CAPTURE ' + json.dumps({**metadata, 'chunks': len(chunks)}, ensure_ascii=False))
+    for index, chunk in enumerate(chunks):
+        print(f'RTS_GSI_CHUNK {index + 1}/{len(chunks)} {chunk}')
+
 if __name__ == '__main__':
-    results = probe()
+    import sys
+    results = probe(capture=log_capture if '--capture-gsi' in sys.argv[1:] else None)
     print(json.dumps(results, ensure_ascii=False, indent=2))
     raise SystemExit(0 if all(r['ok'] for r in results) else 1)
