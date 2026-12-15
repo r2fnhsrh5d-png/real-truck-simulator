@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "version": 1,
+  "region": "test-osaka",
+  "files": [
+    {
+      "kind": "road",
+      "path": "packs/test-osaka/road.osm",
+      "bytes": 166,
+      "sha256": "e72c75dc80ac9c69c4770fea209b8a7cd7ee7377aead8cc8fb933fb75a3f259b",
+      "commit": "c94d25854dbff1afa83bcd473ebb4000be65bb5f"
+    },
+    {
+      "kind": "building",
+      "path": "packs/test-osaka/building.gml",
+      "bytes": 276,
+      "sha256": "7ec38ed3a17d1e1168b0ed13a039cd6abf934c76bb865cca2e1b05f872f23408",
+      "commit": "9f7ea883e8b2d8fc029f119c66c872c890abc69b"
+    },
+    {
+      "kind": "dem",
+      "path": "packs/test-osaka/dem.txt",
+      "bytes": 131071,
+      "sha256": "d44fbaaf072571d3c27f6075e707b9b2a20d83b3adb49fa55d11ec9b9a9a9111",
+      "tile": [
+        14,
+        14358,
+        6506
+      ],
+      "commit": "b926b56656faf97b3a6f6475ebc529aeb785392d"
+    }
+  ]
+}
