@@ -1,0 +1,43 @@
+name: RTS national OSM acquisition (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      free_budget_confirmed:
+        description: Confirm sufficient included minutes and zero overage budget
+        required: true
+        type: boolean
+        default: false
+      snapshot:
+        description: Geofabrik Japan snapshot YYMMDD
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: rts-national-osm
+  cancel-in-progress: false
+jobs:
+  acquire:
+    if: ${{ inputs.free_budget_confirmed == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download and verify fixed snapshot
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SNAPSHOT" =~ ^[0-9]{6}$ ]]
+          cd "$RUNNER_TEMP"
+          name="japan-$SNAPSHOT.osm.pbf"
+          url="https://download.geofabrik.de/asia/japan/$name"
+          curl --fail --location --retry 2 --max-time 60 -o "$name.md5" "$url.md5"
+          curl --fail --location --retry 2 --max-time 720 --max-filesize 4000000000 -o "$name.part" "$url"
+          expected=$(awk 'NR==1 {print $1}' "$name.md5")
+          [[ "$expected" =~ ^[0-9a-fA-F]{32}$ ]]
+          printf '%s  %s\n' "$expected" "$name.part" | md5sum -c -
+          mv "$name.part" "$name"
+          sha256sum "$name"
+          stat -c '%s bytes' "$name"
+          echo "Verified temporary snapshot; not persisted or published."
