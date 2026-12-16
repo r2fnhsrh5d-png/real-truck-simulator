@@ -47,7 +47,9 @@ def validate(kind, data):
         return {'width': width, 'height': height, 'validation': 'PNG header only'}
     if kind == 'PLATEAU':
         obj = json.loads(data)
-        records = obj if isinstance(obj, list) else [obj]
+        records = obj.get('cities') if isinstance(obj, dict) and 'cities' in obj else (obj if isinstance(obj, list) else [obj])
+        if not isinstance(records, list):
+            raise ValueError('Invalid CityGML cities list')
         count = 0
         for record in records:
             if not isinstance(record, dict) or not isinstance(record.get('files'), dict):
