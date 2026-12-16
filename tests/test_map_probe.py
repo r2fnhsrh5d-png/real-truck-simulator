@@ -13,6 +13,11 @@ class TestProbe(unittest.TestCase):
         self.assertEqual(p.validate('GSI',b'\x89PNG\r\n\x1a\n'+struct.pack('>I',13)+b'IHDR'+struct.pack('>II',256,256))['width'],256)
     def test_catalog(self):
         self.assertEqual(p.validate('PLATEAU',json.dumps({'files':{'bldg':[{'url':'https://example.org/a.gml'}]}}).encode())['building_files'],1)
+    def test_city_catalog(self):
+        payload = {'cities':[{'cityCode':'27100','files':{'bldg':[{'url':'https://example.org/a.gml'}]}}]}
+        self.assertEqual(p.validate('PLATEAU',json.dumps(payload).encode())['building_files'],1)
+    def test_invalid_cities(self):
+        with self.assertRaises(ValueError): p.validate('PLATEAU',b'{"cities":null}')
     def test_empty_catalog(self):
         with self.assertRaises(ValueError): p.validate('PLATEAU',b'{"files":{}}')
     def test_independent_errors(self):
