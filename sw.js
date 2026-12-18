@@ -1,7 +1,7 @@
-const CACHE="rts-v09-pwa-011-refresh1";
-const ASSETS=["./index.html","./drive.html","./game.css","./game.js","./road-engine.js","./kyoto-game.js","./economy.js","./manifest.webmanifest","./icon192.png","./icon512.png","./legacy.html","./drive-legacy.html"];
+const CACHE="rts-v09-pwa-012";
+const ASSETS=["./index.html","./drive.html","./game.css","./game.js","./road-engine.js","./camera.js","./kyoto-game.js","./economy.js","./manifest.webmanifest","./icon192.png","./icon512.png","./legacy.html","./drive-legacy.html"];
 // Keep the installed game intact if the CDN is still serving parts of the previous release.
-const MARKERS={"./index.html":'name="rts-release" content="cache011"', "./drive.html":'name="rts-release" content="cache011"', "./game.js":"cache011 · 斜め俯瞰", "./game.css":".compass-dial"};
+const MARKERS={"./index.html":'name="rts-release" content="cache012"', "./drive.html":'name="rts-release" content="cache012"', "./game.js":"cache012 · 自車後方追従", "./game.css":"cache012 rear chase","./camera.js":"Chase camera is above and behind"};
 async function install(){
  const cache=await caches.open(CACHE);
  const entries=await Promise.all(ASSETS.map(async asset=>{

@@ -1,4 +1,4 @@
-# RTS PWA 更新手順 (cache011)
+# RTS PWA 更新手順 (cache012)
 - `sw.js` の CACHE 名を更新ごとに変更する。
 - index.html, drive.html の rts-release と game.js の更新案内を同じ版に更新し、sw.js の MARKERS も同期する。
 - 本体・地図・車両・バランスの変更分類をゲーム内メニューに記載する。
