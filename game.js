@@ -105,7 +105,7 @@ function showReceipt(){
  $('nextJob').onclick=()=>{close();showJobs()}
 }
 function showMenu(){
- open('メニュー','<article class="card"><b>cache013 · 自由運転・近接後方視点</b><div>マップ：京都の既存道路網・ナビを維持</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：配送を受けずに走行可能・道路外は減速</div><div>操作：前進・後退・ブレーキ・左右ハンドル、低い後方カメラ</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは案内だけです。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
+ open('メニュー','<article class="card"><b>cache014 · 自由運転・近接後方軽量化</b><div>マップ：京都の既存道路網・ナビを維持</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：配送を受けずに走行可能・道路外は減速</div><div>操作：前進・後退・ブレーキ・左右ハンドル、低い後方カメラの描画負荷を軽減</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは案内だけです。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
  if($('cancelJob'))$('cancelJob').onclick=()=>{open('配送中止','<p>配送報酬は支払われず、レンタル料は戻りません。車両はそのまま利用できます。</p><button id="confirmCancel">配送を中止して自由走行</button>');$('confirmCancel').onclick=()=>safely(()=>{job=null;summary=null;close();toast('自由走行に戻りました')})};
  $('saveNow').onclick=()=>{save();toast(storageOK?'セーブしました':saveError)};
  $('update').onclick=async()=>{try{if(!('serviceWorker'in navigator))throw Error('この環境はPWA更新に非対応');const reg=await navigator.serviceWorker.getRegistration();if(!reg)throw Error('初回保存がまだ完了していません');await reg.update();toast('更新確認しました。新しい版は次回起動時に反映されます。')}catch(e){toast(e.message)}};
@@ -196,25 +196,46 @@ function draw(){
  if(!W||!H)return;const cam=view(),s=cam.s,ratio=cam.ratio,p=D.pose(v),P=C.projector(cam);
  compass(cam,p.heading);
  const pt=q=>{const a=P(q[0],q[1]);return [a.x,a.y]};
+ const nearWorld=(x,y,range=245)=>!cam.chase||((x-cam.x)**2+(y-cam.y)**2<range*range);
+ const localY=(x,y)=>(x-cam.x)*Math.sin(cam.yaw)+(y-cam.y)*Math.cos(cam.yaw);
+ // Clip roads to the visible depth interval instead of projecting geometry behind the camera.
+ function segment(a,b){if(!cam.chase)return [a,b];if(distSegment([cam.x,cam.y],a,b)>240)return null;
+  const ay=localY(a[0],a[1]),by=localY(b[0],b[1]),lo=-230,hi=cam.distance-3;
+  if((ay<lo&&by<lo)||(ay>hi&&by>hi))return null;
+  const dy=by-ay;if(Math.abs(dy)<1e-9)return [a,b];
+  const t0=Math.max(0,Math.min((lo-ay)/dy,(hi-ay)/dy)),t1=Math.min(1,Math.max((lo-ay)/dy,(hi-ay)/dy));
+  if(t1<t0)return null;const at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];return [at(t0),at(t1)]
+ }
+ const edges=cam.chase?G.edges.map(([a,b,w])=>{const q=segment(R.N[a],R.N[b]);return q&&[q[0],q[1],w]}).filter(Boolean):G.edges.map(([a,b,w])=>[R.N[a],R.N[b],w]);
+ const nodes=cam.chase?R.N.map((n,i)=>[n,i]).filter(([n])=>nearWorld(...n)&&localY(...n)<cam.distance-3):R.N.map((n,i)=>[n,i]);
  const vis=(a,pad=60)=>(!cam.chase||a.localY<cam.distance-2)&&a.x>-pad&&a.x<W+pad&&a.y>-pad&&a.y<H+pad;
  const polyVis=(a,pad=10)=>!(a.every(q=>q[0]<-pad)||a.every(q=>q[0]>W+pad)||a.every(q=>q[1]<-pad)||a.every(q=>q[1]>H+pad));
  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#a9be8d';ctx.fillRect(0,0,W,H);if(cam.chase){const horizon=Math.max(0,cam.cy-cam.s*cam.ratio*cam.distance);ctx.fillStyle='#b4d7e4';ctx.fillRect(0,0,W,horizon);}
  function polygon(points,color,stroke){if(!polyVis(points,10))return;ctx.beginPath();points.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke()}}
  // World-aligned fields retain their shape as the chase camera turns.
- if(s>.38){const step=80,ex=Math.floor(cam.x/step),ey=Math.floor(cam.y/step),r=cam.chase?8:Math.min(10,Math.ceil(Math.max(W,H)/(s*step)/2+2));for(let i=ex-r;i<=ex+r;i++)for(let j=ey-r;j<=ey+r;j++){if((i+j)%3!==0)continue;const x=i*step,y=j*step;polygon([[x,y],[x+step-1,y],[x+step-1,y+step-1],[x,y+step-1]].map(pt),'#bed0a0')}}
+ if(s>.38){const step=80,ex=Math.floor(cam.x/step),ey=Math.floor(cam.y/step),r=cam.chase?3:Math.min(10,Math.ceil(Math.max(W,H)/(s*step)/2+2));for(let i=ex-r;i<=ex+r;i++)for(let j=ey-r;j<=ey+r;j++){if((i+j)%3!==0)continue;const x=i*step,y=j*step;if(cam.chase&&localY(x+step/2,y+step/2)>65)continue;polygon([[x,y],[x+step-1,y],[x+step-1,y+step-1],[x,y+step-1]].map(pt),'#bed0a0')}}
  ctx.lineCap='round';ctx.lineJoin='round';
  function road(a,b,width,color){
   const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);if(!d)return;const ox=-dy/d*width/2,oy=dx/d*width/2;
   polygon([[a[0]+ox,a[1]+oy],[b[0]+ox,b[1]+oy],[b[0]-ox,b[1]-oy],[a[0]-ox,a[1]-oy]].map(pt),color);
  }
  function cap(n,width,color){const a=P(n[0],n[1]);if(!vis(a,40))return;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(.8,width*a.scale/2),Math.max(.8,width*a.scale*ratio/2),0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
- for(const [a,b,w] of G.edges)road(R.N[a],R.N[b],w+2,'#d6d1b8');for(let i=0;i<R.N.length;i++)cap(R.N[i],nodeWidths[i]+2,'#d6d1b8');
- for(const [a,b,w] of G.edges)road(R.N[a],R.N[b],w,w>=13?'#687373':'#7d8781');for(let i=0;i<R.N.length;i++)cap(R.N[i],nodeWidths[i],nodeWidths[i]>=13?'#687373':'#7d8781');
- if(s>.8){for(const [a,b,w] of G.edges){if(w<10)continue;const q=R.N[a],r=R.N[b],pa=P(q[0],q[1]),pb=P(r[0],r[1]);if(!polyVis([[pa.x,pa.y],[pb.x,pb.y]],10))continue;const sc=(pa.scale+pb.scale)/2;ctx.setLineDash([Math.max(1,3*sc),Math.max(3,6*sc)]);ctx.strokeStyle='#e5e2c7';ctx.lineWidth=Math.max(.7,.25*sc);ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke()}ctx.setLineDash([])}
+ for(const [a,b,w] of edges)road(a,b,w+2,'#d6d1b8');for(const [n,i] of nodes)cap(n,nodeWidths[i]+2,'#d6d1b8');
+ for(const [a,b,w] of edges)road(a,b,w,w>=13?'#687373':'#7d8781');for(const [n,i] of nodes)cap(n,nodeWidths[i],nodeWidths[i]>=13?'#687373':'#7d8781');
+ if(s>.8){
+  if(cam.chase){for(const [a,b,w] of edges){if(w<10)continue;const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.1)continue;
+   for(let t=0;t<d;t+=9){const p=t/d,q=Math.min(d,t+3)/d;road([a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p],[a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q],.13,'#e5e2c7')}
+  }}else{for(const [q,r,w] of edges){if(w<10)continue;const pa=P(...q),pb=P(...r);if(!polyVis([[pa.x,pa.y],[pb.x,pb.y]],10))continue;const sc=(pa.scale+pb.scale)/2;ctx.setLineDash([Math.max(1,3*sc),Math.max(3,6*sc)]);ctx.strokeStyle='#e5e2c7';ctx.lineWidth=Math.max(.7,.25*sc);ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke()}ctx.setLineDash([])}
+ }
+ const remaining=routeRemaining(),t=target();
+ if(t!==null){const points=[[p.x,p.y],...remaining.points];if(cam.chase){for(let i=1;i<points.length;i++){const q=segment(points[i-1],points[i]);if(q){road(...q,.4,'#103c60');road(...q,.2,'#58c9f5')}}}
+ else{const pp=points.map(pt);ctx.beginPath();pp.forEach((n,i)=>i?ctx.lineTo(n[0],n[1]):ctx.moveTo(n[0],n[1]));ctx.strokeStyle='#103c60c9';ctx.lineWidth=Math.max(4,3*s);ctx.stroke();ctx.strokeStyle='#58c9f5';ctx.lineWidth=Math.max(2,1.5*s);ctx.stroke()}}
+ for(const [x,y,r] of trees){if(!nearWorld(x,y,160))continue;const a=P(x,y),tr=r*a.scale;if(!vis(a,25)||s<.48||tr<1.5)continue;const up=ratio!==1?Math.min(8,tr*.45):0;ctx.fillStyle='#506b4245';ctx.beginPath();ctx.ellipse(a.x+2,a.y+2,Math.max(2,tr),Math.max(1,tr*ratio),0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#628449';ctx.beginPath();ctx.arc(a.x,a.y-up,Math.max(2,tr),0,Math.PI*2);ctx.fill();ctx.fillStyle='#8bac62';ctx.beginPath();ctx.arc(a.x-tr*.22,a.y-up-tr*.22,Math.max(1,tr*.65),0,Math.PI*2);ctx.fill()}
+ if(s>.45)for(const a of traffic){const f=(a.t+elapsed*.0025*a.dir%1+1)%1,from=R.N[a.a],to=R.N[a.b],head=R.angle(a.a,a.b)+(a.dir<0?Math.PI:0);const x=from[0]+(to[0]-from[0])*f+Math.sin(head)*2,y=from[1]+(to[1]-from[1])*f-Math.cos(head)*2;if(nearWorld(x,y,180))car(x,y,head,a.color)}
  // Building footprints and heights in projected world coordinates, depth sorted.
  const buildings=[];
- for(const h of houses){const a=P(h.x,h.y);if(!vis(a,120))continue;const ca=Math.cos(h.ang),sa=Math.sin(h.ang),poly=[[-h.w/2,-h.h/2],[h.w/2,-h.h/2],[h.w/2,h.h/2],[-h.w/2,h.h/2]].map(([x,y])=>[h.x+x*ca-y*sa,h.y+x*sa+y*ca]);buildings.push({poly,h:4.7,color:h.color,depth:a.localY})}
- for(let i=0;i<G.buildings.length;i++){const [poly,height]=G.buildings[i],a=P(...poly[0]);if(!vis(a,240))continue;buildings.push({poly,h:Math.max(2,height),color:roofPal[i%roofPal.length],depth:Math.max(...poly.map(q=>P(...q).localY))})}
+ for(const h of houses){if(!nearWorld(h.x,h.y))continue;const a=P(h.x,h.y);if(!vis(a,120))continue;const ca=Math.cos(h.ang),sa=Math.sin(h.ang),poly=[[-h.w/2,-h.h/2],[h.w/2,-h.h/2],[h.w/2,h.h/2],[-h.w/2,h.h/2]].map(([x,y])=>[h.x+x*ca-y*sa,h.y+x*sa+y*ca]);buildings.push({poly,h:4.7,color:h.color,depth:a.localY})}
+ for(let i=0;i<G.buildings.length;i++){const [poly,height]=G.buildings[i];if(!nearWorld(...poly[0],280))continue;const a=P(...poly[0]);if(!vis(a,240))continue;buildings.push({poly,h:Math.max(2,height),color:roofPal[i%roofPal.length],depth:Math.max(...poly.map(q=>P(...q).localY))})}
  buildings.sort((a,b)=>a.depth-b.depth);
  for(const b of buildings){
   const ground=b.poly.map(pt);const top=b.poly.map(q=>{const a=P(q[0],q[1],ratio===1?0:Math.min(b.h,32));return [a.x,a.y]});
@@ -225,8 +246,6 @@ function draw(){
   }else polygon(ground.map(q=>[q[0]+3,q[1]+3]),'#53685545');
   polygon(top,b.color,'#8b998b');
  }
- for(const [x,y,r] of trees){const a=P(x,y),tr=r*a.scale;if(!vis(a,25)||s<.48)continue;const up=ratio!==1?Math.min(8,tr*.45):0;ctx.fillStyle='#506b4245';ctx.beginPath();ctx.ellipse(a.x+2,a.y+2,Math.max(2,tr),Math.max(1,tr*ratio),0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#628449';ctx.beginPath();ctx.arc(a.x,a.y-up,Math.max(2,tr),0,Math.PI*2);ctx.fill();ctx.fillStyle='#8bac62';ctx.beginPath();ctx.arc(a.x-tr*.22,a.y-up-tr*.22,Math.max(1,tr*.65),0,Math.PI*2);ctx.fill()}
- const remaining=routeRemaining(),t=target();if(t!==null){const points=[[p.x,p.y],...remaining.points].map(pt);ctx.beginPath();points.forEach((n,i)=>i?ctx.lineTo(n[0],n[1]):ctx.moveTo(n[0],n[1]));ctx.strokeStyle='#103c60c9';ctx.lineWidth=cam.chase?8:Math.max(4,3*s);ctx.stroke();ctx.strokeStyle='#58c9f5';ctx.lineWidth=cam.chase?4:Math.max(2,1.5*s);ctx.stroke()}
  function rearVehicle(x,y,head,color,long){
   const truck=long>=6,ww=truck?2.5:long>4.2?1.8:1.6,hh=truck?3.1:1.45,half=long/2,ca=Math.cos(head),sa=Math.sin(head);
   const point=(f,r,z)=>{const a=P(x+f*ca-r*sa,y+f*sa+r*ca,z);return [a.x,a.y]};
@@ -265,8 +284,7 @@ function draw(){
   if(own&&cam.chase){ctx.fillStyle='#696f67';ctx.fillRect(-l*.51,-w*.48,5,w*.96);ctx.fillStyle='#c5d2c6';ctx.fillRect(-l*.52,-w*.18,4,w*.36)}
   ctx.fillStyle='#ec5140';ctx.fillRect(-l*.51,-w*.43,4,4);ctx.fillRect(-l*.51,w*.43-4,4,4);ctx.restore()
  }
- if(s>.45)for(const a of traffic){const f=(a.t+elapsed*.0025*a.dir%1+1)%1,from=R.N[a.a],to=R.N[a.b],head=R.angle(a.a,a.b)+(a.dir<0?Math.PI:0);car(from[0]+(to[0]-from[0])*f+Math.sin(head)*2,from[1]+(to[1]-from[1])*f-Math.cos(head)*2,head,a.color)}
- for(let i=0;i<G.depots.length;i++){const d=depot(i),n=R.N[d.node],a=P(n[0],n[1]),x=a.x,y=a.y;if(!vis(a,100))continue;const special=t===d.node;ctx.fillStyle=special?'#f5d27a':'#4c705d';ctx.strokeStyle=special?'#fff3bc':'#edf6d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,special?13:8,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=special?'#3d3c26':'#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(special?(job.phase==='pickup'?'積':'卸'):'拠',x,y+4);
+ for(let i=0;i<G.depots.length;i++){const d=depot(i),n=R.N[d.node];if(!nearWorld(...n))continue;const a=P(n[0],n[1]),x=a.x,y=a.y;if(!vis(a,100))continue;const special=t===d.node;ctx.fillStyle=special?'#f5d27a':'#4c705d';ctx.strokeStyle=special?'#fff3bc':'#edf6d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,special?13:8,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=special?'#3d3c26':'#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(special?(job.phase==='pickup'?'積':'卸'):'拠',x,y+4);
   if(special||wide||(!cam.chase&&s>1.4)){ctx.font='bold 11px system-ui';const txt=d.name,w=ctx.measureText(txt).width+12;ctx.fillStyle=special?'#fff0c8':'#243f39e8';ctx.fillRect(x-w/2,y-30,w,17);ctx.fillStyle=special?'#423822':'#fff';ctx.fillText(txt,x,y-17)}}
  const own=P(p.x,p.y);if(!cam.chase){ctx.strokeStyle='#f5ffceaa';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(own.x,own.y,cam.chase?24:20,cam.chase?30:20,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#eafacb27';ctx.fill();}
  if(fleet.active){const sp=currentSpec(),long=sp.id==='trailer'?16:sp.id==='heavy'?12:sp.id==='medium'?8:sp.id==='small'?6:4.5;car(p.x,p.y,p.heading,'#eb9c47',long,true)}else{ctx.fillStyle='#273f34';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText('拠',own.x,own.y+6)}
@@ -275,14 +293,14 @@ function draw(){
  if(!cam.chase){const scaleM=s>1.3?10:s>.5?50:250;ctx.fillStyle='#263b36dd';ctx.fillRect(W-92,H*.52,76,29);ctx.fillStyle='#fff';ctx.fillRect(W-85,H*.52+20,Math.min(58,scaleM*s),2);ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText((scaleM*s<=58?scaleM:Math.round(58/s))+' m',W-85,H*.52+12)}
 }
 let drag=null;canvas.addEventListener('pointerdown',e=>{if(!wide)return;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;const scale=view().s;pan[0]-=(e.clientX-drag[0])/scale;pan[1]-=(e.clientY-drag[1])/scale;drag=[e.clientX,e.clientY]});['pointerup','pointercancel','lostpointercapture'].forEach(e=>canvas.addEventListener(e,()=>drag=null));
-let last=performance.now(),tickUI=0,tickSave=0;
-function loop(now){const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
+let last=performance.now(),lastDraw=-Infinity,tickUI=0,tickSave=0;
+function loop(now){const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now;
  if(!modal&&!document.hidden&&storageOK&&fleet.active&&fuel>0){
-  const ret=D.advance(v,dt,{forward:gas,reverse,brake,steer:Number(right)-Number(left)},currentSpec());
-  fuel=Math.max(0,fuel-ret.used*currentSpec().burn/1000);if(fuel<=0){stop();toast('燃料切れです。車両管理から車両を変更してください。')}
+  let used=0;const input={forward:gas,reverse,brake,steer:Number(right)-Number(left)},spec=currentSpec();for(let remain=dt;remain>1e-6;){const step=Math.min(.05,remain);used+=D.advance(v,step,input,spec).used;remain-=step}
+  fuel=Math.max(0,fuel-used*spec.burn/1000);if(fuel<=0){stop();toast('燃料切れです。車両管理から車両を変更してください。')}
   elapsed+=dt;tickSave+=dt;if(tickSave>=2){tickSave=0;save()}
  }
- tickUI+=dt;if(tickUI>.12){tickUI=0;refresh()}draw();requestAnimationFrame(loop)
+ tickUI+=dt;if(tickUI>.12){tickUI=0;refresh()}if(now-lastDraw>=30){lastDraw=now;draw()}requestAnimationFrame(loop)
 }
 try{const preferred=localStorage.getItem('rts.kyoto.camera.v2');if(['chase','tilt','top'].includes(preferred))mode=preferred}catch{}load();refresh();if(saveError)toast(saveError);requestAnimationFrame(loop);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast('オフライン保存を開始できませんでした。オンラインで遊べます。'))}
