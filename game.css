@@ -12,3 +12,9 @@
 @media(max-height:540px){.hud{padding:5px 10px}.objective{top:69px;max-width:240px;padding:7px}.navigation{top:147px;padding:5px 8px}.control-area{bottom:65px}.speedometer{bottom:151px;width:74px;height:74px}.status{bottom:145px}.map-tools{top:70px}.primary{bottom:121px}.sheet{max-height:95%}}
 
 .control-area[hidden]{display:none}.status{max-width:calc(100vw - 118px)}
+
+/* North-up navigation: blue arrow shows vehicle heading, red label marks geographic north. */
+.map-tools #viewMode{font-size:12px}
+.compass{position:absolute;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 273px);width:83px;padding:5px 4px 7px;background:#152d32ed;border:1px solid #a6c5b657;border-radius:13px;box-shadow:var(--shadow);text-align:center;pointer-events:none;color:#fff}
+.compass-dial{height:70px;position:relative;width:72px;margin:auto}.compass-dial b{position:absolute;font-size:12px;line-height:1;font-weight:900;z-index:2}.compass-dial .north{left:50%;top:0;transform:translateX(-50%);color:#ffad91}.compass-dial .south{left:50%;bottom:0;transform:translateX(-50%)}.compass-dial .east{right:0;top:50%;transform:translateY(-50%)}.compass-dial .west{left:0;top:50%;transform:translateY(-50%)}.compass-ring{position:absolute;inset:13px 14px;border:1px solid #91a8a0;border-radius:50%;background:#213e40}.heading-needle{position:absolute;inset:14px 15px;display:flex;align-items:center;justify-content:center;color:#8ce2ff;font-size:24px;text-shadow:0 1px 2px #000;transform-origin:center;transition:transform .12s linear}.compass>small,.compass>strong{display:block;line-height:1.4}.compass>small{font-size:9px}.compass>strong{font-size:11px;color:#c8effa;white-space:nowrap}
+@media(max-height:540px){.compass{right:65px;top:70px;width:75px}.compass-dial{height:62px;width:64px}.compass>small{display:none}}

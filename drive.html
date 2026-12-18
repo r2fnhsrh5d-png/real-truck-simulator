@@ -1,9 +1,10 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#14272d"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon192.png"><title>Real Truck Simulator | 京都配送</title><link rel="stylesheet" href="./game.css"></head><body>
 <main id="game">
-  <canvas id="map" aria-label="京都の俯瞰道路マップ"></canvas>
+  <canvas id="map" aria-label="京都の斜め俯瞰道路マップ"></canvas>
   <header class="hud"><div><small id="location">京都市 | 中央営業所</small><div class="brand">RTS <span>京都配送</span></div></div><div class="balance"><small>所持金</small><strong id="cash">¥60,000</strong></div><button id="menu" class="icon-btn" aria-label="メニュー">☰</button></header>
   <div class="objective" id="objective"><span id="stage">営業所</span><strong id="jobTitle">配送案件を選択</strong><small id="jobDetail">荷主から荷物を預かり、指定の配送先へ届けます。</small><div class="track"><i id="progress"></i></div></div>
-  <div class="map-tools"><button id="zoomIn" aria-label="拡大">＋</button><button id="zoomOut" aria-label="縮小">−</button><button id="overview" aria-label="全体地図">全体</button></div>
+  <div class="map-tools"><button id="zoomIn" aria-label="拡大">＋</button><button id="zoomOut" aria-label="縮小">−</button><button id="overview" aria-label="全体地図">全体</button><button id="viewMode" aria-label="視点切替">斜め</button></div>
+  <aside class="compass" aria-label="地図の方角。北が上、東が右、南が下、西が左"><div class="compass-dial"><b class="north">北</b><b class="east">東</b><b class="south">南</b><b class="west">西</b><div class="compass-ring"></div><div id="headingNeedle" class="heading-needle">▲</div></div><small>北固定</small><strong id="headingText">車両：北</strong></aside>
   <div class="navigation" id="navigation"><span id="navArrow">↑</span><div><strong id="navText">配送先未設定</strong><small id="navDist">ナビ案内</small></div></div>
   <div class="status" id="status"><span id="clock">09:00</span><span id="vehicleName">車両なし</span><span id="fuel">燃料 --</span></div>
   <div class="speedometer"><div id="speed">0</div><small>km/h</small><span id="gear">P</span></div>

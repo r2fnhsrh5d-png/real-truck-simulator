@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id), G=KYOTO,R=RTSRoad,E=RTSEconomy,B=RTSBridge, yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'), key='rts.kyoto.delivery.v2';
 const controls=['left','right','uturn','brake','gas','cruise'],canvas=$('map'),ctx=canvas.getContext('2d');
-let fleet=E.fresh(),storageOK=true,saveError='',v=R.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=2.1,wide=false,pan=[0,0],gas=false,brake=false,cruise=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null,cachedPath=null;
+let fleet=E.fresh(),storageOK=true,saveError='',v=R.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=3.4,wide=false,tilted=true,pan=[0,0],gas=false,brake=false,cruise=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null,cachedPath=null;
 const cargo=['生活用品','食品・飲料','工場部品','店舗商品','建設資材','宅配荷物'];
 function activeKey(){const a=fleet.active;return a?a.kind+':'+a.specId+':'+(a.ownedId??'') : ''}
 function save(){
@@ -9,6 +9,7 @@ function save(){
  try{localStorage.setItem(key,JSON.stringify({schema:2,v:{...v,speed:0,turn:0},job,fuel,completed,elapsed,active:activeKey(),summary}));}
  catch(e){storageOK=false;saveError='端末に保存できません。操作を停止しました。';toast(saveError)}
 }
+function cardinal(angle){const d=((Math.round((angle+Math.PI/2)/(Math.PI/4))%8)+8)%8;return ["北","北東","東","南東","南","南西","西","北西"][d]}
 function currentSpec(){return E.spec(fleet.active?.specId??selectedSpec)}
 function load(){
  try{fleet=B.load(localStorage);const raw=localStorage.getItem(key);if(raw){
@@ -104,7 +105,7 @@ function showReceipt(){
  $('nextJob').onclick=()=>{close();showJobs()}
 }
 function showMenu(){
- open('メニュー','<article class="card"><b>cache010 · 俯瞰ゲーム版</b><div>マップ：京都の既存道路網、配送施設と街並み</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：集荷・荷降ろし・複数案件・報酬</div><div>操作：交差点選択・定速・近距離俯瞰・全体地図</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>配送を受け、集荷所まで走ります。アクセル長押しまたは定速。ナビの青いルートに自動追従しますが、交差点で左折・右折・転回を選べます。指定場所で自動停止し、荷積み・荷降ろしを押してください。PCは W/↑、S/↓、A/←、D/→。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
+ open('メニュー','<article class="card"><b>cache011 · 斜め俯瞰・方角表示</b><div>マップ：京都の既存道路網、配送施設と街並み</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：集荷・荷降ろし・複数案件・報酬</div><div>操作：斜め俯瞰・真上切替・北固定の方位盤と進行方角</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>配送を受け、集荷所まで走ります。アクセル長押しまたは定速。ナビの青いルートに自動追従しますが、交差点で左折・右折・転回を選べます。指定場所で自動停止し、荷積み・荷降ろしを押してください。PCは W/↑、S/↓、A/←、D/→。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
  if($('cancelJob'))$('cancelJob').onclick=()=>{open('配送中止','<p>配送報酬は支払われず、レンタル料は戻りません。車両は返却されます。現在地は保存します。</p><button id="confirmCancel">配送を中止して返却</button>');$('confirmCancel').onclick=()=>safely(()=>{if(fleet.active)transact({type:'return'});job=null;fuel=0;summary=null;close();toast('配送を中止しました')})};
  $('saveNow').onclick=()=>{save();toast(storageOK?'セーブしました':saveError)};
  $('update').onclick=async()=>{try{if(!('serviceWorker'in navigator))throw Error('この環境はPWA更新に非対応');const reg=await navigator.serviceWorker.getRegistration();if(!reg)throw Error('初回保存がまだ完了していません');await reg.update();toast('更新確認しました。新しい版は次回起動時に反映されます。')}catch(e){toast(e.message)}};
@@ -120,7 +121,7 @@ bindHold('gas',()=>{gas=true;brake=false},()=>gas=false);
 bindHold('brake',()=>{brake=true;gas=cruise=false;refresh()},()=>brake=false);
 $('left').onclick=()=>setTurn(-1);$('right').onclick=()=>setTurn(1);$('uturn').onclick=()=>setTurn(2);
 $('cruise').onclick=()=>{cruise=!cruise;brake=false;refresh()};
-$('zoomIn').onclick=()=>{wide=false;zoom=Math.min(4.6,zoom*1.3);pan=[0,0]};$('zoomOut').onclick=()=>{wide=false;zoom=Math.max(.7,zoom/1.3);pan=[0,0]};$('overview').onclick=$('mapBtn').onclick=()=>{wide=!wide;pan=[0,0];$('overview').textContent=wide?'追従':'全体'};
+$('zoomIn').onclick=()=>{wide=false;zoom=Math.min(6.2,zoom*1.3);pan=[0,0]};$('zoomOut').onclick=()=>{wide=false;zoom=Math.max(.7,zoom/1.3);pan=[0,0]};$('overview').onclick=$('mapBtn').onclick=()=>{wide=!wide;pan=[0,0];refresh()};$('viewMode').onclick=()=>{tilted=!tilted;wide=false;pan=[0,0];camera=null;try{localStorage.setItem('rts.kyoto.viewMode',tilted?'tilt':'top')}catch{}refresh()};
 $('primary').onclick=()=>{if(!job)showJobs();else if(job.phase==='done')showReceipt();else if(atTarget()){job.phase==='pickup'?loadCargo():unloadCargo()}};
 $('jobs').onclick=showJobs;$('fleet').onclick=()=>showFleet(false);$('home').onclick=showOffice;$('menu').onclick=showMenu;$('close').onclick=exitModal;
 $('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))exitModal()});
@@ -132,7 +133,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();sav
 window.addEventListener('storage',e=>{if(e.key===B.key){stop();storageOK=false;saveError='別のRTS画面でセーブが更新されました。再読込してください。';toast(saveError);refresh()}});
 function refresh(){
  const t=target(),at=atTarget(),a=fleet.active,spec=a?currentSpec():null,rem=t!==null?routeRemaining():null,near=nearDepot();
- $('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(v.speed);
+ $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent=wide?'斜めへ':tilted?'斜め':'真上';$('viewMode').setAttribute('aria-label',wide||!tilted?'斜め俯瞰へ切替':'真上俯瞰へ切替');const heading=R.pose(v).heading;$('headingText').textContent='車両：'+cardinal(heading);$('headingNeedle').style.transform='rotate('+(heading+Math.PI/2)+'rad)';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(v.speed);
  $('vehicleName').textContent=spec?.name??'車両なし';$('fuel').textContent=spec?'燃料 '+fuel.toFixed(1)+' L':'燃料 --';$('gear').textContent=v.speed>.1?'D':(a?'N':'P');const m=540+Math.floor(elapsed/8);$('clock').textContent=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
  $('stage').textContent=!job?'営業所':job.phase==='pickup'?'集荷へ移動':job.phase==='delivery'?'配送中':'配送完了';
  $('jobTitle').textContent=job?(job.phase==='done'?'配送完了':depot(job.phase==='pickup'?job.pickup:job.drop).name):'配送案件を選択';
@@ -145,7 +146,7 @@ function refresh(){
  let nav='配送先未設定',ar='↑',detail='ナビ案内';if(t!==null){if(at){nav='目的地に到着';ar='✓';detail=depot(job.phase==='pickup'?job.pickup:job.drop).name}else{
  const nextNode=v.to??v.node,next=rem.nodes[1],heading=v.to===null?v.heading:R.angle(v.node,v.to),delta=next===undefined?0:Math.atan2(Math.sin(R.angle(nextNode,next)-heading),Math.cos(R.angle(nextNode,next)-heading));
  if(v.turn){nav=v.turn===-1?'左折を予約':v.turn===1?'右折を予約':'転回を予約';ar=v.turn===-1?'↰':v.turn===1?'↱':'↶'}else{nav=next===undefined?'目的地まで進む':Math.abs(delta)>2.55?'転回':delta<-.35?'左方向':delta>.35?'右方向':'直進';ar=nav==='転回'?'↶':nav==='左方向'?'↰':nav==='右方向'?'↱':'↑'}
- detail='次の地点 '+Math.round(v.to===null?0:R.edge(v.node,v.to).d-v.offset)+' m ｜ 残 '+Math.round(rem.distance)+' m'}}
+ const nextHeading=next===undefined?heading:R.angle(nextNode,next);detail=(v.turn?'予約中':cardinal(nextHeading)+'へ')+' ｜ 残 '+Math.round(rem.distance)+' m'}}
  $('navArrow').textContent=ar;$('navText').textContent=nav;$('navDist').textContent=detail;
 }
 // World display: true sampled roads, original game scenery where coverage is sparse.
@@ -166,36 +167,49 @@ for(const [a,b,w] of G.edges){const p=R.N[a],q=R.N[b],d=R.dist(a,b),ang=R.angle(
 }}
 for(let i=0;i<250;i++){const x=bounds[0]+rnd()*(bounds[2]-bounds[0]),y=bounds[1]+rnd()*(bounds[3]-bounds[1]);if(free(x,y,9))trees.push([x,y,2+rnd()*4])}
 const traffic=G.edges.filter(([a,b,w])=>w>=8&&R.dist(a,b)>45).slice(0,36).map(([a,b,w],i)=>({a,b,d:R.dist(a,b),t:rnd(),color:['#faf4e8','#d5c5aa','#bcd3d6','#a9bac8','#d3a19a'][i%5],dir:i%2?1:-1}));
-const view=()=>{const p=R.pose(v);const s=wide?Math.min(W/(bounds[2]-bounds[0]+150),H*.72/(bounds[3]-bounds[1]+150)):zoom;let tx,ty;if(wide){tx=(bounds[0]+bounds[2])/2+pan[0];ty=(bounds[1]+bounds[3])/2+pan[1]}else{tx=p.x+pan[0];ty=p.y+pan[1]}
- if(!camera||wide!==camera.wide||Math.abs(camera.s-s)>.05)camera={x:tx,y:ty,s,wide};else{camera.x+=(tx-camera.x)*.17;camera.y+=(ty-camera.y)*.17}
- return {s,x:camera.x,y:camera.y,cx:W*.5,cy:wide?H*.47:H*.51}}
+const view=()=>{const p=R.pose(v),ratio=wide||!tilted?1:.56;const s=wide?Math.min(W/(bounds[2]-bounds[0]+150),H*.72/(bounds[3]-bounds[1]+150)):zoom;let tx,ty;if(wide){tx=(bounds[0]+bounds[2])/2+pan[0];ty=(bounds[1]+bounds[3])/2+pan[1]}else{const lead=tilted?9:0;tx=p.x+pan[0]+Math.cos(p.heading)*lead;ty=p.y+pan[1]+Math.sin(p.heading)*lead}
+ if(!camera||wide!==camera.wide||ratio!==camera.ratio||Math.abs(camera.s-s)>.05)camera={x:tx,y:ty,s,wide,ratio};else{camera.x+=(tx-camera.x)*.17;camera.y+=(ty-camera.y)*.17}
+ return {s,ratio,x:camera.x,y:camera.y,cx:W*.5,cy:wide?H*.47:H*.55}}
 function draw(){
- if(!W||!H)return;const cam=view(),s=cam.s,p=R.pose(v),sx=x=>cam.cx+(x-cam.x)*s,sy=y=>cam.cy+(y-cam.y)*s;
+ if(!W||!H)return;const cam=view(),s=cam.s,ratio=cam.ratio,p=R.pose(v),sx=x=>cam.cx+(x-cam.x)*s,sy=y=>cam.cy+(y-cam.y)*s*ratio;
  const visible=(x,y,pad=30)=>sx(x)>-pad&&sx(x)<W+pad&&sy(y)>-pad&&sy(y)<H+pad;
  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#a9be8d';ctx.fillRect(0,0,W,H);
  // Subtle park/field patches under the streets.
- ctx.fillStyle='#bed0a0';let tile=80*s;if(tile>24){const ox=((sx(0)%tile)+tile)%tile,oy=((sy(0)%tile)+tile)%tile;for(let x=ox-tile;x<W;x+=tile)for(let y=oy-tile;y<H;y+=tile){if((Math.round((x-sx(0))/tile)+Math.round((y-sy(0))/tile))%3===0)ctx.fillRect(x+1,y+1,tile-2,tile-2)}}
+ ctx.fillStyle='#bed0a0';let tile=80*s,ty=tile*ratio;if(ty>24){const ox=((sx(0)%tile)+tile)%tile,oy=((sy(0)%ty)+ty)%ty;for(let x=ox-tile;x<W;x+=tile)for(let y=oy-ty;y<H;y+=ty){if((Math.round((x-sx(0))/tile)+Math.round((y-sy(0))/ty))%3===0)ctx.fillRect(x+1,y+1,tile-2,ty-2)}}
  ctx.lineCap='round';ctx.lineJoin='round';
- function line(a,b,color,w){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(sx(a[0]),sy(a[1]));ctx.lineTo(sx(b[0]),sy(b[1]));ctx.stroke()}
+ function line(a,b,color,w){ctx.strokeStyle=color;const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);ctx.lineWidth=Math.max(1,w*(len?ratio*len/Math.hypot(dx,dy*ratio):1));ctx.beginPath();ctx.moveTo(sx(a[0]),sy(a[1]));ctx.lineTo(sx(b[0]),sy(b[1]));ctx.stroke()}
  // Border and curb, then pavement; intersections are road-colored.
  for(const [a,b,w] of G.edges)line(R.N[a],R.N[b],'#d6d1b8',Math.max(2,(w+2)*s));
  for(const [a,b,w] of G.edges)line(R.N[a],R.N[b],w>=13?'#687373':'#7d8781',Math.max(1.5,w*s));
  if(s>.8){ctx.setLineDash([4*s,7*s]);for(const [a,b,w] of G.edges)if(w>=10)line(R.N[a],R.N[b],'#e5e2c7',Math.max(1,.25*s));ctx.setLineDash([])}
- // Existing PLATEAU roof outlines, plus generated residential scenery.
- for(const h of houses){if(!visible(h.x,h.y,35))continue;ctx.save();ctx.translate(sx(h.x),sy(h.y));ctx.rotate(h.ang);ctx.fillStyle='#53685545';ctx.fillRect(-h.w*s/2+2,-h.h*s/2+3,h.w*s,h.h*s);ctx.fillStyle=h.color;ctx.fillRect(-h.w*s/2,-h.h*s/2,h.w*s,h.h*s);ctx.strokeStyle='#8b988b';ctx.lineWidth=.6;ctx.strokeRect(-h.w*s/2,-h.h*s/2,h.w*s,h.h*s);if(s>1){ctx.strokeStyle='#ffffff65';ctx.beginPath();ctx.moveTo(-h.w*s/2,0);ctx.lineTo(h.w*s/2,0);ctx.stroke()}ctx.restore()}
- for(let i=0;i<G.buildings.length;i++){const [poly,height]=G.buildings[i],a=poly[0];if(!visible(a[0],a[1],120))continue;function polygon(shift){ctx.beginPath();poly.forEach((p,i)=>i?ctx.lineTo(sx(p[0])+shift,sy(p[1])+shift):ctx.moveTo(sx(p[0])+shift,sy(p[1])+shift));ctx.closePath()}polygon(Math.min(8,height*s*.18));ctx.fillStyle='#4b62534f';ctx.fill();polygon(0);ctx.fillStyle=roofPal[i%roofPal.length];ctx.fill();ctx.strokeStyle='#8c998c';ctx.lineWidth=.75;ctx.stroke()}
+ // Existing PLATEAU and generated roofs are drawn as projected building volumes.
+ function polygon(points,color,stroke){ctx.beginPath();points.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke()}}
+ const buildings=[];
+ for(const h of houses){if(!visible(h.x,h.y,100))continue;const ca=Math.cos(h.ang),sa=Math.sin(h.ang),poly=[[-h.w/2,-h.h/2],[h.w/2,-h.h/2],[h.w/2,h.h/2],[-h.w/2,h.h/2]].map(([x,y])=>[h.x+x*ca-y*sa,h.y+x*sa+y*ca]);buildings.push({poly,h:4.7,color:h.color,y:h.y})}
+ for(let i=0;i<G.buildings.length;i++){const [poly,height]=G.buildings[i],a=poly[0];if(!visible(a[0],a[1],220))continue;buildings.push({poly,h:Math.max(2,height),color:roofPal[i%roofPal.length],y:Math.max(...poly.map(p=>p[1]))})}
+ buildings.sort((a,b)=>a.y-b.y);
+ for(const b of buildings){
+  const ground=b.poly.map(q=>[sx(q[0]),sy(q[1])]);const extrude=ratio===1?0:Math.min(66,b.h*s*.73);
+  if(extrude>0){
+   polygon(ground.map(q=>[q[0]+extrude*.3,q[1]+extrude*.23]),'#4c5f4840');
+   const sides=ground.map((a,i)=>({a,z:ground[(i+1)%ground.length]})).filter(p=>Math.hypot(p.z[0]-p.a[0],p.z[1]-p.a[1])>.2).sort((x,y)=>(x.a[1]+x.z[1])-(y.a[1]+y.z[1]));
+   for(const {a,z} of sides){const dx=z[0]-a[0];polygon([a,z,[z[0],z[1]-extrude],[a[0],a[1]-extrude]],dx>0?'#a1a998':'#879484','#68796c88')}
+  }else polygon(ground.map(q=>[q[0]+3,q[1]+3]),'#53685545');
+  polygon(ground.map(q=>[q[0],q[1]-extrude]),b.color,'#8b998b');
+ }
  for(const [x,y,r] of trees){if(!visible(x,y,20)||s<.48)continue;ctx.fillStyle='#506b4245';ctx.beginPath();ctx.arc(sx(x)+2,sy(y)+3,Math.max(2,r*s),0,Math.PI*2);ctx.fill();ctx.fillStyle='#628449';ctx.beginPath();ctx.arc(sx(x),sy(y),Math.max(2,r*s),0,Math.PI*2);ctx.fill();ctx.fillStyle='#8bac62';ctx.beginPath();ctx.arc(sx(x)-r*s*.22,sy(y)-r*s*.22,Math.max(1,r*s*.65),0,Math.PI*2);ctx.fill()}
  const remaining=routeRemaining(),t=target();if(t!==null){let points=[[p.x,p.y],...remaining.nodes.map(n=>R.N[n])];ctx.beginPath();points.forEach((n,i)=>i?ctx.lineTo(sx(n[0]),sy(n[1])):ctx.moveTo(sx(n[0]),sy(n[1])));ctx.strokeStyle='#103c60c9';ctx.lineWidth=Math.max(4,3*s);ctx.stroke();ctx.strokeStyle='#58c9f5';ctx.lineWidth=Math.max(2,1.5*s);ctx.stroke()}
- function car(x,y,head,color,long=4.5,own=false){if(!visible(x,y,40))return;let l=own?Math.max(27,long*s):Math.max(7,long*s),w=own?Math.max(13,2.3*s):Math.max(4,1.8*s);ctx.save();ctx.translate(sx(x),sy(y));ctx.rotate(head);ctx.fillStyle='#26352a66';ctx.fillRect(-l/2+2,-w/2+2,l,w);ctx.fillStyle=own?'#192e35':'#414c49';ctx.fillRect(-l/2-1,-w/2-1,l+2,w+2);ctx.fillStyle=color;ctx.fillRect(-l/2,-w/2,l,w);ctx.fillStyle=own?'#d5e6cf':'#d1e0df';ctx.fillRect(l*.12,-w*.41,l*.27,w*.82);ctx.fillStyle='#44636a';ctx.fillRect(l*.29,-w*.35,l*.075,w*.7);ctx.fillStyle='#f6e7a0';ctx.fillRect(l*.44,-w*.4,2,3);ctx.fillRect(l*.44,w*.4-3,2,3);ctx.fillStyle='#b94642';ctx.fillRect(-l*.5,-w*.4,2,3);ctx.fillRect(-l*.5,w*.4-3,2,3);ctx.restore()}
+ function car(x,y,head,color,long=4.5,own=false){if(!visible(x,y,40))return;let l=own?Math.max(ratio===1?27:37,long*s):Math.max(7,long*s),w=own?Math.max(ratio===1?13:17,2.3*s):Math.max(4,1.8*s);ctx.save();ctx.translate(sx(x),sy(y));ctx.rotate(Math.atan2(Math.sin(head)*ratio,Math.cos(head)));ctx.fillStyle='#26352a66';ctx.fillRect(-l/2+2,-w/2+2,l,w);ctx.fillStyle=own?'#192e35':'#414c49';ctx.fillRect(-l/2-1,-w/2-1,l+2,w+2);ctx.fillStyle=color;ctx.fillRect(-l/2,-w/2,l,w);ctx.fillStyle=own?'#d5e6cf':'#d1e0df';ctx.fillRect(l*.12,-w*.41,l*.27,w*.82);ctx.fillStyle='#44636a';ctx.fillRect(l*.29,-w*.35,l*.075,w*.7);ctx.fillStyle='#f6e7a0';ctx.fillRect(l*.44,-w*.4,2,3);ctx.fillRect(l*.44,w*.4-3,2,3);ctx.fillStyle='#b94642';ctx.fillRect(-l*.5,-w*.4,2,3);ctx.fillRect(-l*.5,w*.4-3,2,3);ctx.restore()}
  if(s>.45)for(const a of traffic){const f=(a.t+elapsed*.0025*a.dir%1+1)%1,from=R.N[a.a],to=R.N[a.b],head=R.angle(a.a,a.b)+(a.dir<0?Math.PI:0);car(from[0]+(to[0]-from[0])*f+Math.sin(head)*2,from[1]+(to[1]-from[1])*f-Math.cos(head)*2,head,a.color)}
  for(let i=0;i<G.depots.length;i++){const d=depot(i),n=R.N[d.node],x=sx(n[0]),y=sy(n[1]);if(!visible(n[0],n[1],100))continue;const special=t===d.node;ctx.fillStyle=special?'#f5d27a':'#4c705d';ctx.strokeStyle=special?'#fff3bc':'#edf6d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,special?13:8,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=special?'#3d3c26':'#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(special?(job.phase==='pickup'?'積':'卸'):'拠',x,y+4);
   if(special||wide||s>1.4){ctx.font='bold 11px system-ui';const txt=d.name,w=ctx.measureText(txt).width+12;ctx.fillStyle=special?'#fff0c8':'#243f39e8';ctx.fillRect(x-w/2,y-30,w,17);ctx.fillStyle=special?'#423822':'#fff';ctx.fillText(txt,x,y-17)}}
  // Vehicle highlight is fixed readable size on mobile even when zooming out.
- const px=sx(p.x),py=sy(p.y);ctx.strokeStyle='#f5ffceaa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,20,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#eafacb47';ctx.fill();
+ const px=sx(p.x),py=sy(p.y);ctx.strokeStyle='#f5ffceaa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,ratio===1?20:25,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#eafacb47';ctx.fill();
  if(fleet.active){const sp=currentSpec(),long=sp.id==='trailer'?16:sp.id==='heavy'?12:sp.id==='medium'?8:sp.id==='small'?6:4.5;car(p.x,p.y,p.heading,'#eb9c47',long,true)}else{ctx.fillStyle='#273f34';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText('拠',px,py+6)}
  if(wide){ctx.fillStyle='#234039bf';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText('京都市中心部　全体地図',14,H*.37)}
- // A north marker and approximate map scale.
- const scaleM=s>1.3?25:s>.5?50:250;ctx.fillStyle='#263b36dd';ctx.fillRect(W-94,H*.46,78,36);ctx.fillStyle='#fff';ctx.fillRect(W-87,H*.46+23,Math.min(55,scaleM*s),2);ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText((scaleM*s<=55?scaleM:Math.round(55/s))+' m　N↑',W-87,H*.46+15)
+ // Map scale is horizontal; fixed bearings are displayed in the compass HUD.
+ const scaleM=s>1.3?10:s>.5?50:250;ctx.fillStyle='#263b36dd';ctx.fillRect(W-92,H*.52,76,29);ctx.fillStyle='#fff';ctx.fillRect(W-85,H*.52+20,Math.min(58,scaleM*s),2);ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText((scaleM*s<=58?scaleM:Math.round(58/s))+' m',W-85,H*.52+12)
+
 }
 let drag=null;canvas.addEventListener('pointerdown',e=>{if(!wide)return;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;const scale=view().s;pan[0]-=(e.clientX-drag[0])/scale;pan[1]-=(e.clientY-drag[1])/scale;drag=[e.clientX,e.clientY]});['pointerup','pointercancel','lostpointercapture'].forEach(e=>canvas.addEventListener(e,()=>drag=null));
 let last=performance.now(),tickUI=0,tickSave=0;
@@ -205,6 +219,6 @@ function loop(now){const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
  }
  tickUI+=dt;if(tickUI>.12){tickUI=0;refresh()}draw();requestAnimationFrame(loop)
 }
-load();refresh();if(saveError)toast(saveError);requestAnimationFrame(loop);
+try{tilted=localStorage.getItem('rts.kyoto.viewMode')!=='top'}catch{}load();refresh();if(saveError)toast(saveError);requestAnimationFrame(loop);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>toast('オフライン保存を開始できませんでした。オンラインで遊べます。'))}
 })();
