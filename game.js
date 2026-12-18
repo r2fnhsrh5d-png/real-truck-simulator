@@ -220,5 +220,5 @@ function loop(now){const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
  tickUI+=dt;if(tickUI>.12){tickUI=0;refresh()}draw();requestAnimationFrame(loop)
 }
 try{tilted=localStorage.getItem('rts.kyoto.viewMode')!=='top'}catch{}load();refresh();if(saveError)toast(saveError);requestAnimationFrame(loop);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>toast('オフライン保存を開始できませんでした。オンラインで遊べます。'))}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast('オフライン保存を開始できませんでした。オンラインで遊べます。'))}
 })();
