@@ -36,3 +36,6 @@
 @media(max-height:540px){.primary{bottom:130px}.steering button{height:60px}.pedals #gas,.pedals #reverse{height:54px}.pedals #brake{height:33px;min-height:33px}}
 
 .navigation[hidden]{display:none}.control-area .steering button{touch-action:none}.status{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 181px)}
+
+/* cache016 real regulation HUD */
+.regulation{display:flex;align-items:center;gap:6px;min-height:25px}.regulation[hidden],.road-limit[hidden]{display:none}.road-limit{display:inline-grid;place-items:center;width:29px;height:29px;flex:0 0 29px;background:#fff;color:#124280;font-size:14px;border:3px solid #d82732;border-radius:50%;line-height:1}.regulation small{font-size:11px}.regulation.wrong-way small{color:#ffbfaa;font-weight:800}

@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const $=id=>document.getElementById(id), G=KYOTO,R=RTSRoad,D=RTSFreeDrive,C=RTSCamera,E=RTSEconomy,B=RTSBridge, yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'), key='rts.kyoto.delivery.v2';
+const $=id=>document.getElementById(id), G=KYOTO,R=RTSRoad,D=RTSFreeDrive,C=RTSCamera,E=RTSEconomy,B=RTSBridge,S=RTSRoadSigns, yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'), key='rts.kyoto.delivery.v2';
 const controls=['left','right','reverse','brake','gas'],canvas=$('map'),ctx=canvas.getContext('2d');
 let fleet=E.fresh(),storageOK=true,saveError='',v=D.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=4.0,wide=false,mode="chase",pan=[0,0],gas=false,reverse=false,brake=false,left=false,right=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null;
 const cargo=['生活用品','食品・飲料','工場部品','店舗商品','建設資材','宅配荷物'];
@@ -105,7 +105,7 @@ function showReceipt(){
  $('nextJob').onclick=()=>{close();showJobs()}
 }
 function showMenu(){
- open('メニュー','<article class="card"><b>cache015 · 日本の左側通行</b><div>マップ：左側レーンのナビ案内と中央線を修正</div><div>車両：自車の出発位置・対向車を左側通行に統一（9車種・セーブ保持）</div><div>ゲームバランス：配送を受けずに走行可能・道路外は減速</div><div>操作：自分で左右に操舵・前進・後退。車線の自動固定なし</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは左側車線の案内だけです。日本の左側通行で走行してください。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
+ open('メニュー','<article class="card"><b>cache016 · 実道路の標識・信号</b><div>マップ：制限速度40/50km/hと一方通行を実道路データから配置。信号地点29か所・交差点名を追加</div><div>車両：左側通行と既存セーブを維持</div><div>ゲームバランス：自由走行を維持。交通規制表示のみ、罰則なし</div><div>標識の形状は日本式。支柱位置・信号周期はゲーム用の近似。取得した一時停止11地点は未収録道路のため未配置</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは左側車線の案内だけです。日本の左側通行で走行してください。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
  if($('cancelJob'))$('cancelJob').onclick=()=>{open('配送中止','<p>配送報酬は支払われず、レンタル料は戻りません。車両はそのまま利用できます。</p><button id="confirmCancel">配送を中止して自由走行</button>');$('confirmCancel').onclick=()=>safely(()=>{job=null;summary=null;close();toast('自由走行に戻りました')})};
  $('saveNow').onclick=()=>{save();toast(storageOK?'セーブしました':saveError)};
  $('update').onclick=async()=>{try{if(!('serviceWorker'in navigator))throw Error('この環境はPWA更新に非対応');const reg=await navigator.serviceWorker.getRegistration();if(!reg)throw Error('初回保存がまだ完了していません');await reg.update();toast('更新確認しました。新しい版は次回起動時に反映されます。')}catch(e){toast(e.message)}};
@@ -135,7 +135,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();sav
 window.addEventListener('storage',e=>{if(e.key===B.key){stop();storageOK=false;saveError='別のRTS画面でセーブが更新されました。再読込してください。';toast(saveError);refresh()}});
 function refresh(){
  const t=target(),at=atTarget(),a=fleet.active,spec=a?currentSpec():null,rem=t!==null?routeRemaining():null,near=nearDepot();
- $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent=wide?'後方へ':mode==='chase'?'後方':mode==='tilt'?'北固定':'真上';$('viewMode').setAttribute('aria-label',wide||mode==='top'?'自車後方追従へ切替':mode==='chase'?'北固定斜め俯瞰へ切替':'真上俯瞰へ切替');const heading=D.pose(v).heading;$('headingText').textContent='車両：'+cardinal(heading);$('compassMode').textContent=wide||mode!=='chase'?'北固定':'自車基準';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(Math.abs(v.speed));
+ $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent=wide?'後方へ':mode==='chase'?'後方':mode==='tilt'?'北固定':'真上';$('viewMode').setAttribute('aria-label',wide||mode==='top'?'自車後方追従へ切替':mode==='chase'?'北固定斜め俯瞰へ切替':'真上俯瞰へ切替');const pose=D.pose(v),heading=pose.heading,reg=S.roadAt(pose);$('regulation').hidden=!reg||(!reg.limit&&!reg.oneway&&!reg.name);$('roadLimit').hidden=!reg?.limit;$('roadLimit').textContent=reg?.limit??'';$('roadRule').textContent=reg?[reg.name,reg.oneway?(reg.wrongWay?'一方通行・逆方向':'一方通行'):''].filter(Boolean).join(' ｜ '):'';$('regulation').classList.toggle('wrong-way',!!reg?.wrongWay);$('headingText').textContent='車両：'+cardinal(heading);$('compassMode').textContent=wide||mode!=='chase'?'北固定':'自車基準';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(Math.abs(v.speed));
  $('vehicleName').textContent=spec?.name??'車両なし';$('fuel').textContent=spec?'燃料 '+fuel.toFixed(1)+' L':'燃料 --';$('gear').textContent=!a?'P':v.speed<-.1||reverse?'R':v.speed>.1||gas?'D':'N';const m=540+Math.floor(elapsed/8);$('clock').textContent=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
  $('stage').textContent=!job?(a?'自由走行':'営業所'):job.phase==='pickup'?'集荷へ移動':job.phase==='delivery'?'配送中':'配送完了';
  $('jobTitle').textContent=job?(job.phase==='done'?'配送完了':depot(job.phase==='pickup'?job.pickup:job.drop).name):a?'自由走行中':'車両を選択';
@@ -245,6 +245,38 @@ function draw(){
    for(const {a,z,ta,tz} of sides)polygon([a,z,tz,ta],z[0]>a[0]?'#a1a998':'#879484','#68796c88');
   }else polygon(ground.map(q=>[q[0]+3,q[1]+3]),'#53685545');
   polygon(top,b.color,'#8b998b');
+ }
+ // Only signs derived from mapped regulations or signal control nodes. Pole locations are modeled.
+ if(!wide&&s>.7){
+  const signs=S.visible(p,cam.chase?105:160).map(b=>[b,P(b.x,b.y)]).filter(([b,a])=>vis(a,45)&&(!cam.chase||a.localY<cam.distance-5)).sort((a,b)=>a[1].localY-b[1].localY);
+  for(const [b,a] of signs){
+   // Sign face is visible only when approaching along its legal direction.
+   const facing=Math.cos(b.heading-p.heading)>.35,top=P(b.x,b.y,ratio===1?0:b.kind==='signal'?4.5:b.kind==='speed'?3.05:2.15);
+   const size=Math.max(10,Math.min(37,a.scale*(b.kind==='signal'?1.5:1.05)));
+   if(!vis(top,45))continue;
+   const x=top.x,y=top.y,r=size/2;
+   ctx.save();ctx.lineWidth=Math.max(1,Math.min(4,a.scale*.08));ctx.strokeStyle='#6b7572';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(x,y);ctx.stroke();
+   if(b.kind==='signal'){
+    const bw=size*1.75,bh=size*.65;
+    ctx.fillStyle='#394142';ctx.strokeStyle='#adb5ae';ctx.lineWidth=.8;ctx.fillRect(x-bw/2,y-bh/2,bw,bh);ctx.strokeRect(x-bw/2,y-bh/2,bw,bh);
+    const color=S.signalColor(b,elapsed);
+    ['green','amber','red'].forEach((light,i)=>{ctx.beginPath();ctx.fillStyle=facing||!cam.chase?light===color?['#38e5ac','#ffd54e','#ff4b41'][i]:['#255247','#61552d','#642e2d'][i]:'#626b68';ctx.arc(x+(i-1)*bw/3,y,bh*.34,0,Math.PI*2);ctx.fill()});
+    if(b.name&&facing&&size>=13){ctx.font='bold '+Math.min(12,size*.5)+'px system-ui';ctx.textAlign='center';const w=ctx.measureText(b.name).width+8;ctx.fillStyle='#fff';ctx.fillRect(x-w/2,y-bh/2-16,w,15);ctx.fillStyle='#194a95';ctx.fillText(b.name,x,y-bh/2-5)}
+   }else if(!facing&&cam.chase){ctx.fillStyle='#a4adaa';if(b.kind==='oneway')ctx.fillRect(x-r,y-r*.72,size,r*1.44);else{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}}
+   else if(b.kind==='speed'){
+    ctx.fillStyle='#fff';ctx.strokeStyle='#d82732';ctx.lineWidth=Math.max(1.7,size*.13);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.font='bold '+size*.64+'px system-ui';ctx.fillStyle='#154a89';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(b.value),x,y+.5);
+   }else if(b.kind==='oneway'){
+    ctx.fillStyle='#16569f';ctx.strokeStyle='#f6f8f7';ctx.lineWidth=1;ctx.fillRect(x-r,y-r*.72,size,r*1.44);ctx.strokeRect(x-r,y-r*.72,size,r*1.44);
+    // Directional arrow is shown from the current driving approach.
+    ctx.translate(x,y);ctx.rotate(cam.chase?-Math.PI/2:C.headingAngle(b.heading,cam.yaw,ratio));
+    ctx.strokeStyle='white';ctx.fillStyle='white';ctx.lineWidth=Math.max(1,size*.14);ctx.beginPath();ctx.moveTo(-r*.7,0);ctx.lineTo(r*.3,0);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(r*.75,0);ctx.lineTo(r*.15,-r*.42);ctx.lineTo(r*.15,r*.42);ctx.closePath();ctx.fill();
+   }else if(b.kind==='stop'){
+    ctx.fillStyle='#d82732';ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1,size*.075);ctx.beginPath();ctx.moveTo(x-r,y-r*.65);ctx.lineTo(x+r,y-r*.65);ctx.lineTo(x,y+r);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold '+size*.29+'px sans-serif';ctx.textAlign='center';ctx.fillText('止まれ',x,y-r*.1);
+   }
+   ctx.restore();
+  }
  }
  function rearVehicle(x,y,head,color,long){
   const truck=long>=6,ww=truck?2.5:long>4.2?1.8:1.6,hh=truck?3.1:1.45,half=long/2,ca=Math.cos(head),sa=Math.sin(head);

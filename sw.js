@@ -1,7 +1,7 @@
-const CACHE="rts-v09-pwa-015";
-const ASSETS=["./index.html","./drive.html","./game.css","./game.js","./road-engine.js","./camera.js","./free-drive.js","./kyoto-game.js","./economy.js","./manifest.webmanifest","./icon192.png","./icon512.png","./legacy.html","./drive-legacy.html"];
+const CACHE="rts-v09-pwa-016";
+const ASSETS=["./index.html","./drive.html","./game.css","./game.js","./sign-data.js","./road-signs.js","./road-engine.js","./camera.js","./free-drive.js","./kyoto-game.js","./economy.js","./manifest.webmanifest","./icon192.png","./icon512.png","./legacy.html","./drive-legacy.html"];
 // Keep the installed game intact if the CDN is still serving parts of the previous release.
-const MARKERS={"./index.html":'name="rts-release" content="cache015"', "./drive.html":'name="rts-release" content="cache015"', "./game.js":"cache015 · 日本の左側通行", "./game.css":"cache013 manual driving controls","./camera.js":"cache013 low rear camera","./free-drive.js":"cache015 left-hand traffic"};
+const MARKERS={"./index.html":'name="rts-release" content="cache016"', "./drive.html":'name="rts-release" content="cache016"', "./game.js":"cache016 · 実道路の標識・信号", "./game.css":"cache016 real regulation HUD","./sign-data.js":"cache016 OSM road regulations","./road-signs.js":"cache016 real OSM regulation signs","./camera.js":"cache013 low rear camera","./free-drive.js":"cache015 left-hand traffic"};
 async function install(){
  const cache=await caches.open(CACHE);
  const entries=await Promise.all(ASSETS.map(async asset=>{

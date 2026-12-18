@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-const path=require('node:path');const root=path.resolve(__dirname,'..');const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),js=['kyoto-game.js','economy.js','road-engine.js','free-drive.js','camera.js','game.js'].map(f=>fs.readFileSync(path.join(root,f),'utf8'));
+const path=require('node:path');const root=path.resolve(__dirname,'..');const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),js=['kyoto-game.js','economy.js','road-engine.js','free-drive.js','camera.js','sign-data.js','road-signs.js','game.js'].map(f=>fs.readFileSync(path.join(root,f),'utf8'));
 let store=new Map(), clock=0, lastFrame, elems, dynamics, errors=[];
 const noop=()=>{};
 const ctx=new Proxy({}, {get(o,k){if(k==='measureText')return t=>({width:String(t).length*7});return ()=>{}},set(){return true}});
