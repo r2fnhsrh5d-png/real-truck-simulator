@@ -105,7 +105,7 @@ function showReceipt(){
  $('nextJob').onclick=()=>{close();showJobs()}
 }
 function showMenu(){
- open('メニュー','<article class="card"><b>cache014 · 自由運転・近接後方軽量化</b><div>マップ：京都の既存道路網・ナビを維持</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：配送を受けずに走行可能・道路外は減速</div><div>操作：前進・後退・ブレーキ・左右ハンドル、低い後方カメラの描画負荷を軽減</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは案内だけです。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
+ open('メニュー','<article class="card"><b>cache015 · 日本の左側通行</b><div>マップ：左側レーンのナビ案内と中央線を修正</div><div>車両：自車の出発位置・対向車を左側通行に統一（9車種・セーブ保持）</div><div>ゲームバランス：配送を受けずに走行可能・道路外は減速</div><div>操作：自分で左右に操舵・前進・後退。車線の自動固定なし</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは左側車線の案内だけです。日本の左側通行で走行してください。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
  if($('cancelJob'))$('cancelJob').onclick=()=>{open('配送中止','<p>配送報酬は支払われず、レンタル料は戻りません。車両はそのまま利用できます。</p><button id="confirmCancel">配送を中止して自由走行</button>');$('confirmCancel').onclick=()=>safely(()=>{job=null;summary=null;close();toast('自由走行に戻りました')})};
  $('saveNow').onclick=()=>{save();toast(storageOK?'セーブしました':saveError)};
  $('update').onclick=async()=>{try{if(!('serviceWorker'in navigator))throw Error('この環境はPWA更新に非対応');const reg=await navigator.serviceWorker.getRegistration();if(!reg)throw Error('初回保存がまだ完了していません');await reg.update();toast('更新確認しました。新しい版は次回起動時に反映されます。')}catch(e){toast(e.message)}};
@@ -172,7 +172,7 @@ for(const [a,b,w] of G.edges){const p=R.N[a],q=R.N[b],d=R.dist(a,b),ang=R.angle(
  houses.push({x,y,w:8+rnd()*6,h:7+rnd()*5,ang,color:roofPal[Math.floor(rnd()*roofPal.length)]});
 }}
 for(let i=0;i<250;i++){const x=bounds[0]+rnd()*(bounds[2]-bounds[0]),y=bounds[1]+rnd()*(bounds[3]-bounds[1]);if(free(x,y,9))trees.push([x,y,2+rnd()*4])}
-const traffic=G.edges.filter(([a,b,w])=>w>=8&&R.dist(a,b)>45).slice(0,36).map(([a,b,w],i)=>({a,b,d:R.dist(a,b),t:rnd(),color:['#faf4e8','#d5c5aa','#bcd3d6','#a9bac8','#d3a19a'][i%5],dir:i%2?1:-1}));
+const traffic=G.edges.filter(([a,b,w])=>w>=8&&R.dist(a,b)>45).filter((_,i)=>i%3===0).flatMap(([a,b,w],i)=>[1,-1].map(dir=>({a,b,w,d:R.dist(a,b),t:rnd(),color:['#faf4e8','#d5c5aa','#bcd3d6','#a9bac8','#d3a19a'][i%5],dir})));
 const view=()=>{
  const p=D.pose(v),type=wide?'overview':mode,chase=type==='chase',ratio=chase?.35:type==='tilt'?.56:1;
  const s=wide?Math.min(W/(bounds[2]-bounds[0]+150),H*.72/(bounds[3]-bounds[1]+150)):chase?zoom*8.1*Math.min(1.25,Math.max(.8,Math.min(W,H)/390)):zoom;
@@ -223,15 +223,15 @@ function draw(){
  for(const [a,b,w] of edges)road(a,b,w+2,'#d6d1b8');for(const [n,i] of nodes)cap(n,nodeWidths[i]+2,'#d6d1b8');
  for(const [a,b,w] of edges)road(a,b,w,w>=13?'#687373':'#7d8781');for(const [n,i] of nodes)cap(n,nodeWidths[i],nodeWidths[i]>=13?'#687373':'#7d8781');
  if(s>.8){
-  if(cam.chase){for(const [a,b,w] of edges){if(w<10)continue;const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.1)continue;
+  if(cam.chase){for(const [a,b,w] of edges){if(w<8)continue;const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.1)continue;
    for(let t=0;t<d;t+=9){const p=t/d,q=Math.min(d,t+3)/d;road([a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p],[a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q],.13,'#e5e2c7')}
-  }}else{for(const [q,r,w] of edges){if(w<10)continue;const pa=P(...q),pb=P(...r);if(!polyVis([[pa.x,pa.y],[pb.x,pb.y]],10))continue;const sc=(pa.scale+pb.scale)/2;ctx.setLineDash([Math.max(1,3*sc),Math.max(3,6*sc)]);ctx.strokeStyle='#e5e2c7';ctx.lineWidth=Math.max(.7,.25*sc);ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke()}ctx.setLineDash([])}
+  }}else{for(const [q,r,w] of edges){if(w<8)continue;const pa=P(...q),pb=P(...r);if(!polyVis([[pa.x,pa.y],[pb.x,pb.y]],10))continue;const sc=(pa.scale+pb.scale)/2;ctx.setLineDash([Math.max(1,3*sc),Math.max(3,6*sc)]);ctx.strokeStyle='#e5e2c7';ctx.lineWidth=Math.max(.7,.25*sc);ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke()}ctx.setLineDash([])}
  }
  const remaining=routeRemaining(),t=target();
  if(t!==null){const points=[[p.x,p.y],...remaining.points];if(cam.chase){for(let i=1;i<points.length;i++){const q=segment(points[i-1],points[i]);if(q){road(...q,.4,'#103c60');road(...q,.2,'#58c9f5')}}}
  else{const pp=points.map(pt);ctx.beginPath();pp.forEach((n,i)=>i?ctx.lineTo(n[0],n[1]):ctx.moveTo(n[0],n[1]));ctx.strokeStyle='#103c60c9';ctx.lineWidth=Math.max(4,3*s);ctx.stroke();ctx.strokeStyle='#58c9f5';ctx.lineWidth=Math.max(2,1.5*s);ctx.stroke()}}
  for(const [x,y,r] of trees){if(!nearWorld(x,y,160))continue;const a=P(x,y),tr=r*a.scale;if(!vis(a,25)||s<.48||tr<1.5)continue;const up=ratio!==1?Math.min(8,tr*.45):0;ctx.fillStyle='#506b4245';ctx.beginPath();ctx.ellipse(a.x+2,a.y+2,Math.max(2,tr),Math.max(1,tr*ratio),0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#628449';ctx.beginPath();ctx.arc(a.x,a.y-up,Math.max(2,tr),0,Math.PI*2);ctx.fill();ctx.fillStyle='#8bac62';ctx.beginPath();ctx.arc(a.x-tr*.22,a.y-up-tr*.22,Math.max(1,tr*.65),0,Math.PI*2);ctx.fill()}
- if(s>.45)for(const a of traffic){const f=(a.t+elapsed*.0025*a.dir%1+1)%1,from=R.N[a.a],to=R.N[a.b],head=R.angle(a.a,a.b)+(a.dir<0?Math.PI:0);const x=from[0]+(to[0]-from[0])*f+Math.sin(head)*2,y=from[1]+(to[1]-from[1])*f-Math.cos(head)*2;if(nearWorld(x,y,180))car(x,y,head,a.color)}
+ if(s>.45)for(const a of traffic){const f=(a.t+elapsed*.0025%1)%1,from=R.N[a.dir>0?a.a:a.b],to=R.N[a.dir>0?a.b:a.a],head=Math.atan2(to[1]-from[1],to[0]-from[0]);const [x,y]=D.lanePoint(from,to,f,a.w);if(nearWorld(x,y,180))car(x,y,head,a.color)}
  // Building footprints and heights in projected world coordinates, depth sorted.
  const buildings=[];
  for(const h of houses){if(!nearWorld(h.x,h.y))continue;const a=P(h.x,h.y);if(!vis(a,120))continue;const ca=Math.cos(h.ang),sa=Math.sin(h.ang),poly=[[-h.w/2,-h.h/2],[h.w/2,-h.h/2],[h.w/2,h.h/2],[-h.w/2,h.h/2]].map(([x,y])=>[h.x+x*ca-y*sa,h.y+x*sa+y*ca]);buildings.push({poly,h:4.7,color:h.color,depth:a.localY})}
