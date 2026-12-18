@@ -1,6 +1,6 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="rts-release" content="cache012"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#14272d"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon192.png"><title>Real Truck Simulator | 京都配送</title><link rel="stylesheet" href="./game.css"></head><body>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="rts-release" content="cache013"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#14272d"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon192.png"><title>Real Truck Simulator | 京都配送</title><link rel="stylesheet" href="./game.css"></head><body>
 <main id="game">
-  <canvas id="map" aria-label="京都の自車追従道路マップ"></canvas>
+  <canvas id="map" aria-label="京都の近接後方自由運転画面"></canvas>
   <header class="hud"><div><small id="location">京都市 | 中央営業所</small><div class="brand">RTS <span>京都配送</span></div></div><div class="balance"><small>所持金</small><strong id="cash">¥60,000</strong></div><button id="menu" class="icon-btn" aria-label="メニュー">☰</button></header>
   <div class="objective" id="objective"><span id="stage">営業所</span><strong id="jobTitle">配送案件を選択</strong><small id="jobDetail">荷主から荷物を預かり、指定の配送先へ届けます。</small><div class="track"><i id="progress"></i></div></div>
   <div class="map-tools"><button id="zoomIn" aria-label="拡大">＋</button><button id="zoomOut" aria-label="縮小">−</button><button id="overview" aria-label="全体地図">全体</button><button id="viewMode" aria-label="視点切替">後方</button></div>
@@ -9,11 +9,11 @@
   <div class="status" id="status"><span id="clock">09:00</span><span id="vehicleName">車両なし</span><span id="fuel">燃料 --</span></div>
   <div class="speedometer"><div id="speed">0</div><small>km/h</small><span id="gear">P</span></div>
   <div class="control-area" id="controlArea">
-    <div class="steering"><button id="left" aria-label="次の交差点で左折">↰<small>左折</small></button><button id="right" aria-label="次の交差点で右折">↱<small>右折</small></button><button id="uturn" aria-label="次の交差点で転回">↶<small>転回</small></button></div>
-    <div class="pedals"><button id="brake">ブレーキ</button><button id="gas">アクセル</button><button id="cruise" aria-pressed="false">定速 OFF</button></div>
+    <div class="steering"><button id="left" aria-label="左へハンドルを切る">◀<small>左</small></button><button id="right" aria-label="右へハンドルを切る">▶<small>右</small></button></div>
+    <div class="pedals"><button id="reverse" aria-label="後退">R<small>後退</small></button><button id="gas" aria-label="前進">D<small>前進</small></button><button id="brake">ブレーキ</button></div>
   </div>
-  <button id="primary" class="primary">配送案件を見る</button>
+  <button id="primary" class="primary">車両を選んで自由走行</button>
   <nav class="dock"><button id="jobs">配送</button><button id="fleet">車両</button><button id="mapBtn">地図</button><button id="home">営業所</button></nav>
   <div id="toast" role="status"></div>
   <div id="modal" class="modal" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><div><small id="sheetSub">RTS 京都</small><h1 id="sheetTitle"></h1></div><button id="close" aria-label="閉じる">×</button></header><div id="sheetBody"></div></section></div>
-</main><script src="./kyoto-game.js"></script><script src="./economy.js"></script><script src="./road-engine.js"></script><script src="./camera.js"></script><script src="./game.js"></script></body></html>
+</main><script src="./kyoto-game.js"></script><script src="./economy.js"></script><script src="./road-engine.js"></script><script src="./free-drive.js"></script><script src="./camera.js"></script><script src="./game.js"></script></body></html>

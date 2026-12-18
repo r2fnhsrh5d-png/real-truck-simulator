@@ -21,3 +21,18 @@
 
 /* cache012 rear chase and rotating compass */
 .map-tools #overview,.map-tools #viewMode{font-size:12px;white-space:nowrap;padding:0 2px;line-height:1.1}.map-tools #viewMode{font-size:11px}.compass-dial b{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);transition:transform .08s linear}.compass-dial .north{color:#ffb099}.compass-dial .heading-needle{transition:none}.compass{top:calc(max(10px,env(safe-area-inset-top)) + 283px)}@media(max-height:540px){.compass{top:70px;right:65px}}
+
+/* cache013 manual driving controls */
+.steering{grid-template-columns:repeat(2,minmax(62px,77px));gap:8px}.steering button{height:77px;min-width:62px}
+.pedals{grid-template-columns:repeat(2,minmax(64px,94px));gap:6px}
+.pedals #gas,.pedals #reverse{height:68px;font-size:24px;line-height:1.05}
+.pedals #gas small,.pedals #reverse small{display:block;font-size:11px;color:#eaf5ec}
+.pedals #reverse{background:#365766;border-color:#8eb5c5}
+.pedals #brake{grid-column:1/3;height:39px;min-height:39px}
+.pedals .selected{filter:brightness(1.4);box-shadow:0 0 0 2px #f2f7d9}
+.objective:has(#stage){max-width:min(300px,calc(100vw - 105px))}
+.primary{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 190px)}
+@media(min-width:680px){.steering{grid-template-columns:repeat(2,84px)}.pedals{grid-template-columns:repeat(2,110px)}}
+@media(max-height:540px){.primary{bottom:130px}.steering button{height:60px}.pedals #gas,.pedals #reverse{height:54px}.pedals #brake{height:33px;min-height:33px}}
+
+.navigation[hidden]{display:none}.control-area .steering button{touch-action:none}.status{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 181px)}

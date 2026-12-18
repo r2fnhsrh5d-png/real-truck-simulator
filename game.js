@@ -1,46 +1,46 @@
 (()=>{"use strict";
-const $=id=>document.getElementById(id), G=KYOTO,R=RTSRoad,C=RTSCamera,E=RTSEconomy,B=RTSBridge, yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'), key='rts.kyoto.delivery.v2';
-const controls=['left','right','uturn','brake','gas','cruise'],canvas=$('map'),ctx=canvas.getContext('2d');
-let fleet=E.fresh(),storageOK=true,saveError='',v=R.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=4.0,wide=false,mode="chase",pan=[0,0],gas=false,brake=false,cruise=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null,cachedPath=null;
+const $=id=>document.getElementById(id), G=KYOTO,R=RTSRoad,D=RTSFreeDrive,C=RTSCamera,E=RTSEconomy,B=RTSBridge, yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'), key='rts.kyoto.delivery.v2';
+const controls=['left','right','reverse','brake','gas'],canvas=$('map'),ctx=canvas.getContext('2d');
+let fleet=E.fresh(),storageOK=true,saveError='',v=D.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=4.0,wide=false,mode="chase",pan=[0,0],gas=false,reverse=false,brake=false,left=false,right=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null;
 const cargo=['生活用品','食品・飲料','工場部品','店舗商品','建設資材','宅配荷物'];
 function activeKey(){const a=fleet.active;return a?a.kind+':'+a.specId+':'+(a.ownedId??'') : ''}
 function save(){
  if(!storageOK)return;
- try{localStorage.setItem(key,JSON.stringify({schema:2,v:{...v,speed:0,turn:0},job,fuel,completed,elapsed,active:activeKey(),summary}));}
+ try{localStorage.setItem(key,JSON.stringify({schema:2,v:{...v,speed:0,turn:0,steer:0},job,fuel,completed,elapsed,active:activeKey(),summary}));}
  catch(e){storageOK=false;saveError='端末に保存できません。操作を停止しました。';toast(saveError)}
 }
 function cardinal(angle){const d=((Math.round((angle+Math.PI/2)/(Math.PI/4))%8)+8)%8;return ["北","北東","東","南東","南","南西","西","北西"][d]}
 function currentSpec(){return E.spec(fleet.active?.specId??selectedSpec)}
 function load(){
- try{fleet=B.load(localStorage);const raw=localStorage.getItem(key);if(raw){
+ try{fleet=B.load(localStorage);const raw=localStorage.getItem(key);let loadedFuel=false;if(raw){
   const s=JSON.parse(raw);
-  if(s.schema!==2||!R.valid(s.v)||!Number.isInteger(s.completed)||s.completed<0||!Number.isFinite(s.elapsed)||s.elapsed<0)throw Error('配送セーブ形式が不正です');
-  v={...s.v,speed:0,turn:0};completed=s.completed;elapsed=s.elapsed;summary=s.summary??null;
+  if(s.schema!==2||!D.valid(s.v)||!Number.isInteger(s.completed)||s.completed<0||!Number.isFinite(s.elapsed)||s.elapsed<0)throw Error('配送セーブ形式が不正です');
+  v=D.migrate(s.v);completed=s.completed;elapsed=s.elapsed;summary=s.summary??null;
   if(s.active===activeKey()&&fleet.active){
    const j=s.job;
    if(j&&(!['pickup','delivery','done'].includes(j.phase)||!G.depots[j.pickup]||!G.depots[j.drop]||j.pickup===j.drop||!Number.isInteger(j.distance)||j.distance<1||!Number.isInteger(j.cargo)||j.cargo<0||j.cargo>=cargo.length))throw Error('配送案件が不正です');
    if(!Number.isFinite(s.fuel)||s.fuel<0||s.fuel>currentSpec().tank)throw Error('燃料データが不正です');
-   job=j??null;fuel=s.fuel;
-   if(fleet.active.completed&&job?.phase!=='done'){job={...job,phase:'done'};if(!G.depots[job.pickup]||!G.depots[job.drop])job=null;else completed++}
+   job=j??null;fuel=s.fuel;loadedFuel=true;
+   if(fleet.active.completed&&job&&job.phase!=='done'){job={...job,phase:'done'};if(!G.depots[job.pickup]||!G.depots[job.drop])job=null;else completed++}
    if(job?.phase==='done'&&!fleet.active.completed)job=null;
   }
  }
- if(fleet.active&&!job)fuel=fleet.active.kind==='owned'?fleet.owned.find(x=>x.id===fleet.active.ownedId).fuel:currentSpec().tank;
+ if(fleet.active&&!loadedFuel)fuel=fleet.active.kind==='owned'?fleet.owned.find(x=>x.id===fleet.active.ownedId).fuel:currentSpec().tank;
  }catch(e){storageOK=false;saveError='既存セーブを保持しています：'+e.message}
 }
 function transact(a){if(!storageOK)throw Error(saveError||'保存不可');fleet=B.commit(localStorage,fleet,a);}
 function safely(fn){try{fn();save();refresh()}catch(e){toast(e.message)}}
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2800)}
-function stop(){gas=brake=cruise=false;v.speed=0;v.turn=0}
+function stop(){gas=reverse=brake=left=right=false;v.speed=0;v.turn=0;v.steer=0}
 function open(title,html,sub='営業所'){stop();save();modal=true;$('sheetTitle').textContent=title;$('sheetSub').textContent=sub;$('sheetBody').innerHTML=html;$('modal').hidden=false;refresh()}
 function close(){modal=false;$('modal').hidden=true;refresh()}
 function exitModal(){close();pendingJob=null}
 function setFuel(){fuel=fleet.active?.kind==='owned'?fleet.owned.find(o=>o.id===fleet.active.ownedId).fuel:currentSpec().tank}
 function depot(i){return G.depots[i]}
 function target(){return job&&job.phase!=='done'?depot(job.phase==='pickup'?job.pickup:job.drop).node:null}
-function atTarget(){return target()!==null&&v.to===null&&v.node===target()}
-function nearDepot(){let best=0,p=R.pose(v),d=Infinity;G.depots.forEach((q,i)=>{const n=R.N[q.node],l=Math.hypot(n[0]-p.x,n[1]-p.y);if(l<d){d=l;best=i}});return {i:best,d}}
-function routeRemaining(){const t=target();if(t===null)return {nodes:[],distance:0};const k=[v.node,v.to,t].join(':');if(!cachedPath||cachedPath.k!==k){cachedPath={k,r:R.path(v.to??v.node,t)}}return {nodes:cachedPath.r.nodes,distance:cachedPath.r.distance+(v.to===null?0:R.edge(v.node,v.to).d-v.offset)}}
+function atTarget(){return D.at(v,target())}
+function nearDepot(){let best=0,p=D.pose(v),d=Infinity;G.depots.forEach((q,i)=>{const n=R.N[q.node],l=Math.hypot(n[0]-p.x,n[1]-p.y);if(l<d){d=l;best=i}});return {i:best,d}}
+function routeRemaining(){return D.remaining(v,target())}
 function contracts(){
  const near=nearDepot().i, all=[];
  for(let i=0;i<G.depots.length;i++)for(let j=0;j<G.depots.length;j++)if(i!==j){const d=Math.round(R.path(depot(i).node,depot(j).node).distance);if(d>80&&d<5000)all.push({pickup:i,drop:j,distance:d,cargo:(i*3+j+completed)%cargo.length})}
@@ -56,7 +56,7 @@ function showJobs(){
 function prepareActive(){
  if(fleet.active?.completed){if(fleet.active.kind==='rental')transact({type:'return'});else transact({type:'restart'});job=null;}
 }
-function acceptJob(q){if(!fleet.active||!q)throw Error('車両または案件が未選択です');job={...q,phase:'pickup',started:elapsed,tripStart:v.distance};summary=null;cachedPath=null;pendingJob=null;close();save();toast('集荷先：'+depot(q.pickup).name);refresh();}
+function acceptJob(q){if(!fleet.active||!q)throw Error('車両または案件が未選択です');job={...q,phase:'pickup',started:elapsed,tripStart:v.distance};summary=null;pendingJob=null;close();save();toast('集荷先：'+depot(q.pickup).name);refresh();}
 function chooseVehicleForJob(){
  if(!storageOK){toast(saveError);return}
  if(fleet.active&&!fleet.active.completed){safely(()=>acceptJob(pendingJob));return}
@@ -74,7 +74,7 @@ function showFleet(forJob=false){
  '<article class="card"><div class="vehicle-card"><span class="truck-icon"></span><div><b id="specName"></b><div id="specInfo"></div></div></div>'+
  '<div class="row"><button id="rentCar" class="action"></button><button id="buyUsed"></button><button id="buyNew"></button></div><small id="payInfo"></small></article>'+
  '<h2>所有車</h2>'+(owned.length?owned.map(o=>'<article class="card"><div class="card-head"><b>'+E.spec(o.specId).name+(o.used?'（中古）':'')+'</b><small>'+o.condition+'% / '+o.fuel.toFixed(1)+' L</small></div><button data-own="'+o.id+'">この車両を利用</button></article>').join(''):'<p>配送で資金を貯め、中古車・新車を購入できます。</p>')+
- (fleet.active&&!fleet.active.completed?'<div class="row"><button id="returnCar">利用車を返却・解除</button>'+(fleet.active.kind==='owned'?'<button id="refuelCar">満タン給油</button>':'')+'</div>':'')+
+ (fleet.active?'<div class="row"><button id="returnCar">利用車を返却・解除</button>'+(fleet.active.kind==='owned'?'<button id="refuelCar">満タン給油</button>':'')+'</div>':'')+
  '<h2>ガレージを増設</h2><div class="row">'+[3,6,12].map(n=>'<button data-garage="'+n+'" '+(avail<E.prices[n]?'disabled':'')+'>'+n+'台 '+yen(E.prices[n])+'</button>').join('')+'</div><p class="legend">金額は試験用のゲーム内設定。車種による順番・レベル制限はありません。</p>','車両管理');
  function updateSpec(){
   const c=E.spec(selectedSpec),busy=!!fleet.active&&!fleet.active.completed;
@@ -85,15 +85,15 @@ function showFleet(forJob=false){
   $('payInfo').textContent=pjob?'この案件の報酬：'+yen(reward(pjob,c)):'1 kmあたり配送報酬 '+yen(c.reward);
  }
  $('specSelect').onchange=e=>{selectedSpec=e.target.value;updateSpec()};updateSpec();
- $('rentCar').onclick=()=>safely(()=>{prepareActive();if(fleet.active)transact({type:'return'});transact({type:'rent',specId:selectedSpec});setFuel();if(pjob)acceptJob(pjob);else{close();showJobs()}});
+ $('rentCar').onclick=()=>safely(()=>{prepareActive();if(fleet.active)transact({type:'return'});transact({type:'rent',specId:selectedSpec});setFuel();if(pjob)acceptJob(pjob);else{close();toast("自由走行できます")}});
  $('buyUsed').onclick=()=>safely(()=>{prepareActive();if(fleet.active)transact({type:'return'});transact({type:'buy',specId:selectedSpec,used:true});showFleet(forJob);toast('中古車を購入しました')});
  $('buyNew').onclick=()=>safely(()=>{prepareActive();if(fleet.active)transact({type:'return'});transact({type:'buy',specId:selectedSpec,used:false});showFleet(forJob);toast('新車を購入しました')});
- $('sheetBody').querySelectorAll('[data-own]').forEach(b=>b.onclick=()=>safely(()=>{prepareActive();if(fleet.active)transact({type:'return'});transact({type:'select',id:b.dataset.own});setFuel();if(pjob)acceptJob(pjob);else{close();showJobs()}}));
+ $('sheetBody').querySelectorAll('[data-own]').forEach(b=>b.onclick=()=>safely(()=>{prepareActive();if(fleet.active)transact({type:'return'});transact({type:'select',id:b.dataset.own});setFuel();if(pjob)acceptJob(pjob);else{close();toast("自由走行できます")}}));
  $('sheetBody').querySelectorAll('[data-garage]').forEach(b=>b.onclick=()=>safely(()=>{transact({type:'garage',capacity:Number(b.dataset.garage)});showFleet(forJob);toast('ガレージを購入しました')}));
  if($('refuelCar'))$('refuelCar').onclick=()=>safely(()=>{transact({type:'refuel'});setFuel();showFleet(forJob);toast('給油しました')});
- if($('returnCar'))$('returnCar').onclick=()=>safely(()=>{transact({type:'return'});fuel=0;showFleet(forJob);});
+ if($('returnCar'))$('returnCar').onclick=()=>safely(()=>{transact({type:'return'});fuel=0;job=null;summary=null;showFleet(forJob);});
 }
-function loadCargo(){if(job?.phase!=='pickup'||!atTarget())return;stop();job.phase='delivery';job.loadedAt=v.distance;cachedPath=null;save();toast(cargo[job.cargo]+' を荷積みしました。配送先へ出発！');refresh()}
+function loadCargo(){if(job?.phase!=='pickup'||!atTarget())return;stop();job.phase='delivery';job.loadedAt=v.distance;save();toast(cargo[job.cargo]+' を荷積みしました。配送先へ出発！');refresh()}
 function unloadCargo(){
  if(job?.phase!=='delivery'||!atTarget()||!fleet.active||fleet.active.completed)return;
  safely(()=>{stop();const earned=reward(job),trip=Math.round(v.distance-job.tripStart),name=currentSpec().name;
@@ -105,8 +105,8 @@ function showReceipt(){
  $('nextJob').onclick=()=>{close();showJobs()}
 }
 function showMenu(){
- open('メニュー','<article class="card"><b>cache012 · 自車後方追従</b><div>マップ：京都の既存道路網、配送施設と街並み</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：集荷・荷降ろし・複数案件・報酬</div><div>操作：自車後方追従、北固定の斜め・真上切替、連動方位盤</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>配送を受け、集荷所まで走ります。アクセル長押しまたは定速。ナビの青いルートに自動追従しますが、交差点で左折・右折・転回を選べます。指定場所で自動停止し、荷積み・荷降ろしを押してください。右側の視点ボタンで後方追従・北固定・真上を切り替えできます。PCは W/↑、S/↓、A/←、D/→。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
- if($('cancelJob'))$('cancelJob').onclick=()=>{open('配送中止','<p>配送報酬は支払われず、レンタル料は戻りません。車両は返却されます。現在地は保存します。</p><button id="confirmCancel">配送を中止して返却</button>');$('confirmCancel').onclick=()=>safely(()=>{if(fleet.active)transact({type:'return'});job=null;fuel=0;summary=null;close();toast('配送を中止しました')})};
+ open('メニュー','<article class="card"><b>cache013 · 自由運転・近接後方視点</b><div>マップ：京都の既存道路網・ナビを維持</div><div>車両：旧版の9車種・所持金・ガレージを引継ぎ</div><div>ゲームバランス：配送を受けずに走行可能・道路外は減速</div><div>操作：前進・後退・ブレーキ・左右ハンドル、低い後方カメラ</div></article><div class="row"><button id="update">更新確認</button><button id="saveNow">保存</button></div>'+((job&&job.phase!=='done')?'<button id="cancelJob" style="margin-top:8px;width:100%">配送を中止する</button>':'')+'<h2>遊び方</h2><p>車両を選べば仕事を受けなくても走れます。前進・後退と左右を長押しして自由に運転します。青いルートは案内だけです。配送先に近づきブレーキで停止し、荷積み・荷降ろしを押してください。PCは W/↑ 前進、S/↓ 後退、A/←・D/→ ハンドル、スペース ブレーキ。</p><p class="legend">実道路を使うゲーム用簡易地図です。道路幅・通行方向・配送施設・交通・一部街並みは仮設定。実車ナビ用途不可。© OpenStreetMap contributors / PLATEAU京都 / 国土地理院。<a href="https://www.openstreetmap.org/copyright">OSMライセンス</a></p><p class="notice">全国・フェリー・運転席は未実装。旧試験版は残しています。</p><p><a href="./legacy.html">旧整備・車両試験版</a>　<a href="./drive-legacy.html">旧京都走行試験</a></p>','更新・設定');
+ if($('cancelJob'))$('cancelJob').onclick=()=>{open('配送中止','<p>配送報酬は支払われず、レンタル料は戻りません。車両はそのまま利用できます。</p><button id="confirmCancel">配送を中止して自由走行</button>');$('confirmCancel').onclick=()=>safely(()=>{job=null;summary=null;close();toast('自由走行に戻りました')})};
  $('saveNow').onclick=()=>{save();toast(storageOK?'セーブしました':saveError)};
  $('update').onclick=async()=>{try{if(!('serviceWorker'in navigator))throw Error('この環境はPWA更新に非対応');const reg=await navigator.serviceWorker.getRegistration();if(!reg)throw Error('初回保存がまだ完了していません');await reg.update();toast('更新確認しました。新しい版は次回起動時に反映されます。')}catch(e){toast(e.message)}};
 }
@@ -115,39 +115,45 @@ function showOffice(){
  open('営業所','<article class="card"><small>運送会社</small><div class="amount">'+yen(fleet.balance)+'</div><div>配送完了 '+completed+' 件　所有 '+fleet.owned.length+' / '+E.capacity(fleet)+' 台</div><small>売上 '+yen(fleet.gross)+' / 支出 '+yen(fleet.spent)+'</small></article><div class="row"><button class="action" id="officeJobs">配送を探す</button><button id="officeFleet">車両管理</button></div><p>車両は使った分のレンタル料または自己所有で運用できます。営業所画面を開いても車両はワープしません。</p>');
  $('officeJobs').onclick=showJobs;$('officeFleet').onclick=()=>showFleet(false);
 }
-function setTurn(direction){if(!fleet.active||!job||target()===null||atTarget())return;v.turn=v.turn===direction?0:direction;refresh()}
 function bindHold(id,on,off){const b=$(id);b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}on()});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));b.addEventListener('contextmenu',e=>e.preventDefault())}
-bindHold('gas',()=>{gas=true;brake=false},()=>gas=false);
-bindHold('brake',()=>{brake=true;gas=cruise=false;refresh()},()=>brake=false);
-$('left').onclick=()=>setTurn(-1);$('right').onclick=()=>setTurn(1);$('uturn').onclick=()=>setTurn(2);
-$('cruise').onclick=()=>{cruise=!cruise;brake=false;refresh()};
-$('zoomIn').onclick=()=>{wide=false;zoom=Math.min(7.0,zoom*1.25);pan=[0,0]};$('zoomOut').onclick=()=>{wide=false;zoom=Math.max(.7,zoom/1.3);pan=[0,0]};$('overview').onclick=$('mapBtn').onclick=()=>{wide=!wide;pan=[0,0];refresh()};$('viewMode').onclick=()=>{mode=wide?'chase':mode==='chase'?'tilt':mode==='tilt'?'top':'chase';wide=false;pan=[0,0];camera=null;try{localStorage.setItem('rts.kyoto.camera.v2',mode)}catch{}refresh()};
-$('primary').onclick=()=>{if(!job)showJobs();else if(job.phase==='done')showReceipt();else if(atTarget()){job.phase==='pickup'?loadCargo():unloadCargo()}};
+bindHold('gas',()=>{gas=true},()=>gas=false);
+bindHold('reverse',()=>{reverse=true},()=>reverse=false);
+bindHold('brake',()=>{brake=true},()=>brake=false);
+bindHold('left',()=>{left=true;refresh()},()=>{left=false;refresh()});
+bindHold('right',()=>{right=true;refresh()},()=>{right=false;refresh()});
+$('zoomIn').onclick=()=>{wide=false;zoom=Math.min(6.8,zoom*1.25);pan=[0,0]};$('zoomOut').onclick=()=>{wide=false;zoom=Math.max(.7,zoom/1.3);pan=[0,0]};$('overview').onclick=$('mapBtn').onclick=()=>{wide=!wide;pan=[0,0];refresh()};$('viewMode').onclick=()=>{mode=wide?'chase':mode==='chase'?'tilt':mode==='tilt'?'top':'chase';wide=false;pan=[0,0];camera=null;try{localStorage.setItem('rts.kyoto.camera.v2',mode)}catch{}refresh()};
+$('primary').onclick=()=>{if(!fleet.active)showFleet(false);else if(atTarget()){job.phase==='pickup'?loadCargo():unloadCargo()}};
 $('jobs').onclick=showJobs;$('fleet').onclick=()=>showFleet(false);$('home').onclick=showOffice;$('menu').onclick=showMenu;$('close').onclick=exitModal;
 $('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))exitModal()});
-window.addEventListener('keydown',e=>{if(modal||e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='w'||k==='arrowup')gas=true;if(k==='s'||k==='arrowdown'){brake=true;cruise=false}if(!e.repeat&&(k==='a'||k==='arrowleft'))setTurn(-1);if(!e.repeat&&(k==='d'||k==='arrowright'))setTurn(1);if(!e.repeat&&k===' ')cruise=!cruise;refresh()});
-window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='w'||k==='arrowup')gas=false;if(k==='s'||k==='arrowdown')brake=false});
-window.addEventListener('blur',()=>{gas=brake=cruise=false;v.speed=0;save();refresh()});
+function keyboard(e,down){if(down&&(modal||e.target.tagName==='SELECT'||e.target.tagName==='INPUT'||!fleet.active))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ if(k==='w'||k==='arrowup')gas=down;if(k==='s'||k==='arrowdown')reverse=down;if(k==='a'||k==='arrowleft')left=down;if(k==='d'||k==='arrowright')right=down;if(k===' ')brake=down;
+}
+window.addEventListener('keydown',e=>keyboard(e,true));window.addEventListener('keyup',e=>keyboard(e,false));
+window.addEventListener('blur',()=>{stop();save();refresh()});
 window.addEventListener('pagehide',()=>{stop();save()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
 window.addEventListener('storage',e=>{if(e.key===B.key){stop();storageOK=false;saveError='別のRTS画面でセーブが更新されました。再読込してください。';toast(saveError);refresh()}});
 function refresh(){
  const t=target(),at=atTarget(),a=fleet.active,spec=a?currentSpec():null,rem=t!==null?routeRemaining():null,near=nearDepot();
- $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent=wide?'後方へ':mode==='chase'?'後方':mode==='tilt'?'北固定':'真上';$('viewMode').setAttribute('aria-label',wide||mode==='top'?'自車後方追従へ切替':mode==='chase'?'北固定斜め俯瞰へ切替':'真上俯瞰へ切替');const heading=R.pose(v).heading;$('headingText').textContent='車両：'+cardinal(heading);$('compassMode').textContent=wide||mode!=='chase'?'北固定':'自車基準';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(v.speed);
- $('vehicleName').textContent=spec?.name??'車両なし';$('fuel').textContent=spec?'燃料 '+fuel.toFixed(1)+' L':'燃料 --';$('gear').textContent=v.speed>.1?'D':(a?'N':'P');const m=540+Math.floor(elapsed/8);$('clock').textContent=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
- $('stage').textContent=!job?'営業所':job.phase==='pickup'?'集荷へ移動':job.phase==='delivery'?'配送中':'配送完了';
- $('jobTitle').textContent=job?(job.phase==='done'?'配送完了':depot(job.phase==='pickup'?job.pickup:job.drop).name):'配送案件を選択';
- $('jobDetail').textContent=saveError||(!job?'配送を選ぶとナビが案内します。':job.phase==='done'?'お疲れさまでした。報酬を受け取りました。':at?(job.phase==='pickup'?'到着。荷積みして出発してください。':'到着。荷降ろしで報酬を受け取ります。'):cargo[job.cargo]+' ｜ 残り '+Math.round(rem.distance)+' m');
+ $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent=wide?'後方へ':mode==='chase'?'後方':mode==='tilt'?'北固定':'真上';$('viewMode').setAttribute('aria-label',wide||mode==='top'?'自車後方追従へ切替':mode==='chase'?'北固定斜め俯瞰へ切替':'真上俯瞰へ切替');const heading=D.pose(v).heading;$('headingText').textContent='車両：'+cardinal(heading);$('compassMode').textContent=wide||mode!=='chase'?'北固定':'自車基準';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(Math.abs(v.speed));
+ $('vehicleName').textContent=spec?.name??'車両なし';$('fuel').textContent=spec?'燃料 '+fuel.toFixed(1)+' L':'燃料 --';$('gear').textContent=!a?'P':v.speed<-.1||reverse?'R':v.speed>.1||gas?'D':'N';const m=540+Math.floor(elapsed/8);$('clock').textContent=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+ $('stage').textContent=!job?(a?'自由走行':'営業所'):job.phase==='pickup'?'集荷へ移動':job.phase==='delivery'?'配送中':'配送完了';
+ $('jobTitle').textContent=job?(job.phase==='done'?'配送完了':depot(job.phase==='pickup'?job.pickup:job.drop).name):a?'自由走行中':'車両を選択';
+ $('jobDetail').textContent=saveError||(!job?(a?'配送なしで自由に運転できます。':'レンタル・所有車で出発できます。'):job.phase==='done'?'お疲れさまでした。報酬を受け取りました。':at?(job.phase==='pickup'?'到着。荷積みして出発してください。':'到着。荷降ろしで報酬を受け取ります。'):cargo[job.cargo]+' ｜ 残り '+Math.round(rem.distance)+' m');
  $('progress').style.width=(job?.phase==='done'?100:job?.phase==='delivery'?Math.max(2,100*(1-rem.distance/job.distance)):job?8:0)+'%';
- let enabled=storageOK&&!!a&&!!job&&t!==null&&!at&&fuel>0&&!modal;for(const id of controls)$(id).disabled=!enabled;$('controlArea').hidden=!enabled;
- $('cruise').textContent=cruise?'定速 ON':'定速 OFF';$('cruise').setAttribute('aria-pressed',String(cruise));
- $('left').classList.toggle('selected',v.turn===-1);$('right').classList.toggle('selected',v.turn===1);$('uturn').classList.toggle('selected',v.turn===2);
- $('primary').hidden=!!job&&job.phase!=='done'&&!at;$('primary').disabled=!storageOK;$('primary').textContent=!job?'配送案件を見る':job.phase==='done'?'配送結果・次の案件':job.phase==='pickup'?'荷積みする':'荷降ろしする';
- let nav='配送先未設定',ar='↑',detail='ナビ案内';if(t!==null){if(at){nav='目的地に到着';ar='✓';detail=depot(job.phase==='pickup'?job.pickup:job.drop).name}else{
- const nextNode=v.to??v.node,next=rem.nodes[1],heading=v.to===null?v.heading:R.angle(v.node,v.to),delta=next===undefined?0:Math.atan2(Math.sin(R.angle(nextNode,next)-heading),Math.cos(R.angle(nextNode,next)-heading));
- if(v.turn){nav=v.turn===-1?'左折を予約':v.turn===1?'右折を予約':'転回を予約';ar=v.turn===-1?'↰':v.turn===1?'↱':'↶'}else{nav=next===undefined?'目的地まで進む':Math.abs(delta)>2.55?'転回':delta<-.35?'左方向':delta>.35?'右方向':'直進';ar=nav==='転回'?'↶':nav==='左方向'?'↰':nav==='右方向'?'↱':'↑'}
- const nextHeading=next===undefined?heading:R.angle(nextNode,next);detail=(v.turn?'予約中':cardinal(nextHeading)+'へ')+' ｜ 残 '+Math.round(rem.distance)+' m'}}
- $('navArrow').textContent=ar;$('navText').textContent=nav;$('navDist').textContent=detail;
+ const enabled=storageOK&&!!a&&fuel>0&&!modal;for(const id of controls)$(id).disabled=!enabled;$('controlArea').hidden=!enabled;
+ $('left').classList.toggle('selected',left);$('right').classList.toggle('selected',right);
+ $('gas').classList.toggle('selected',gas);$('reverse').classList.toggle('selected',reverse);$('brake').classList.toggle('selected',brake);
+ $('primary').hidden=!!a&&(!job||job.phase==='done'||!at);$('primary').disabled=!storageOK;
+ $('primary').textContent=!a?'車両を選んで自由走行':job?.phase==='pickup'?'荷積みする':'荷降ろしする';
+ let nav='自由走行',ar='↑',detail=a?'ナビ未設定':'レンタル・所有車を選択';
+ if(t!==null){if(at){nav='目的地に到着';ar='✓';detail=depot(job.phase==='pickup'?job.pickup:job.drop).name}else{
+ const pos=D.pose(v),next=rem.points.find(q=>Math.hypot(q[0]-pos.x,q[1]-pos.y)>4)??R.N[t];
+ const nextHeading=Math.atan2(next[1]-pos.y,next[0]-pos.x),delta=Math.atan2(Math.sin(nextHeading-pos.heading),Math.cos(nextHeading-pos.heading));
+ nav=Math.abs(delta)>2.55?'転回':delta<-.35?'左方向':delta>.35?'右方向':'直進';ar=nav==='転回'?'↶':nav==='左方向'?'↰':nav==='右方向'?'↱':'↑';
+ detail=cardinal(nextHeading)+'へ ｜ 残 '+Math.round(rem.distance)+' m';
+ }}
+ $('navigation').hidden=t===null; $('navArrow').textContent=ar;$('navText').textContent=nav;$('navDist').textContent=detail;
 }
 // World display: true sampled roads, original game scenery where coverage is sparse.
 let W=0,H=0,DPR=1;
@@ -168,13 +174,13 @@ for(const [a,b,w] of G.edges){const p=R.N[a],q=R.N[b],d=R.dist(a,b),ang=R.angle(
 for(let i=0;i<250;i++){const x=bounds[0]+rnd()*(bounds[2]-bounds[0]),y=bounds[1]+rnd()*(bounds[3]-bounds[1]);if(free(x,y,9))trees.push([x,y,2+rnd()*4])}
 const traffic=G.edges.filter(([a,b,w])=>w>=8&&R.dist(a,b)>45).slice(0,36).map(([a,b,w],i)=>({a,b,d:R.dist(a,b),t:rnd(),color:['#faf4e8','#d5c5aa','#bcd3d6','#a9bac8','#d3a19a'][i%5],dir:i%2?1:-1}));
 const view=()=>{
- const p=R.pose(v),type=wide?'overview':mode,chase=type==='chase',ratio=chase?.46:type==='tilt'?.56:1;
- const s=wide?Math.min(W/(bounds[2]-bounds[0]+150),H*.72/(bounds[3]-bounds[1]+150)):zoom;
+ const p=D.pose(v),type=wide?'overview':mode,chase=type==='chase',ratio=chase?.35:type==='tilt'?.56:1;
+ const s=wide?Math.min(W/(bounds[2]-bounds[0]+150),H*.72/(bounds[3]-bounds[1]+150)):chase?zoom*8.1*Math.min(1.25,Math.max(.8,Math.min(W,H)/390)):zoom;
  let tx,ty;if(wide){tx=(bounds[0]+bounds[2])/2+pan[0];ty=(bounds[1]+bounds[3])/2+pan[1]}else{tx=p.x;ty=p.y}
  const yaw=chase?C.yawFor(p.heading):0;
  if(!camera||camera.type!==type||Math.abs(camera.s-s)>.05)camera={x:tx,y:ty,s,type,yaw};
- else{camera.x+=(tx-camera.x)*.3;camera.y+=(ty-camera.y)*.3;camera.yaw=C.lerpYaw(camera.yaw,yaw,.26)}
- return {s,ratio,x:camera.x,y:camera.y,cx:W*.5,cy:wide?H*.47:chase?H*.62:H*.55,yaw:camera.yaw,chase}
+ else{camera.x+=(tx-camera.x)*.3;camera.y+=(ty-camera.y)*.3;camera.yaw=yaw}
+ return {s,ratio,x:chase?p.x:camera.x,y:chase?p.y:camera.y,cx:W*.5,cy:wide?H*.47:chase?H*(H>W?.68:.70):H*.55,yaw:camera.yaw,chase,distance:18}
 };
 let lastCompassYaw=null,lastCompassHeading=null;
 function compass(cam,heading){
@@ -187,12 +193,12 @@ function compass(cam,heading){
 }
 const nodeWidths=R.A.map(e=>Math.max(...e.map(x=>x.w),4));
 function draw(){
- if(!W||!H)return;const cam=view(),s=cam.s,ratio=cam.ratio,p=R.pose(v),P=C.projector(cam);
+ if(!W||!H)return;const cam=view(),s=cam.s,ratio=cam.ratio,p=D.pose(v),P=C.projector(cam);
  compass(cam,p.heading);
  const pt=q=>{const a=P(q[0],q[1]);return [a.x,a.y]};
- const vis=(a,pad=60)=>a.x>-pad&&a.x<W+pad&&a.y>-pad&&a.y<H+pad;
+ const vis=(a,pad=60)=>(!cam.chase||a.localY<cam.distance-2)&&a.x>-pad&&a.x<W+pad&&a.y>-pad&&a.y<H+pad;
  const polyVis=(a,pad=10)=>!(a.every(q=>q[0]<-pad)||a.every(q=>q[0]>W+pad)||a.every(q=>q[1]<-pad)||a.every(q=>q[1]>H+pad));
- ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#a9be8d';ctx.fillRect(0,0,W,H);
+ ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#a9be8d';ctx.fillRect(0,0,W,H);if(cam.chase){const horizon=Math.max(0,cam.cy-cam.s*cam.ratio*cam.distance);ctx.fillStyle='#b4d7e4';ctx.fillRect(0,0,W,horizon);}
  function polygon(points,color,stroke){if(!polyVis(points,10))return;ctx.beginPath();points.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke()}}
  // World-aligned fields retain their shape as the chase camera turns.
  if(s>.38){const step=80,ex=Math.floor(cam.x/step),ey=Math.floor(cam.y/step),r=cam.chase?8:Math.min(10,Math.ceil(Math.max(W,H)/(s*step)/2+2));for(let i=ex-r;i<=ex+r;i++)for(let j=ey-r;j<=ey+r;j++){if((i+j)%3!==0)continue;const x=i*step,y=j*step;polygon([[x,y],[x+step-1,y],[x+step-1,y+step-1],[x,y+step-1]].map(pt),'#bed0a0')}}
@@ -220,9 +226,33 @@ function draw(){
   polygon(top,b.color,'#8b998b');
  }
  for(const [x,y,r] of trees){const a=P(x,y),tr=r*a.scale;if(!vis(a,25)||s<.48)continue;const up=ratio!==1?Math.min(8,tr*.45):0;ctx.fillStyle='#506b4245';ctx.beginPath();ctx.ellipse(a.x+2,a.y+2,Math.max(2,tr),Math.max(1,tr*ratio),0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#628449';ctx.beginPath();ctx.arc(a.x,a.y-up,Math.max(2,tr),0,Math.PI*2);ctx.fill();ctx.fillStyle='#8bac62';ctx.beginPath();ctx.arc(a.x-tr*.22,a.y-up-tr*.22,Math.max(1,tr*.65),0,Math.PI*2);ctx.fill()}
- const remaining=routeRemaining(),t=target();if(t!==null){const points=[[p.x,p.y],...remaining.nodes.map(n=>R.N[n])].map(pt);ctx.beginPath();points.forEach((n,i)=>i?ctx.lineTo(n[0],n[1]):ctx.moveTo(n[0],n[1]));ctx.strokeStyle='#103c60c9';ctx.lineWidth=cam.chase?8:Math.max(4,3*s);ctx.stroke();ctx.strokeStyle='#58c9f5';ctx.lineWidth=cam.chase?4:Math.max(2,1.5*s);ctx.stroke()}
+ const remaining=routeRemaining(),t=target();if(t!==null){const points=[[p.x,p.y],...remaining.points].map(pt);ctx.beginPath();points.forEach((n,i)=>i?ctx.lineTo(n[0],n[1]):ctx.moveTo(n[0],n[1]));ctx.strokeStyle='#103c60c9';ctx.lineWidth=cam.chase?8:Math.max(4,3*s);ctx.stroke();ctx.strokeStyle='#58c9f5';ctx.lineWidth=cam.chase?4:Math.max(2,1.5*s);ctx.stroke()}
+ function rearVehicle(x,y,head,color,long){
+  const truck=long>=6,ww=truck?2.5:long>4.2?1.8:1.6,hh=truck?3.1:1.45,half=long/2,ca=Math.cos(head),sa=Math.sin(head);
+  const point=(f,r,z)=>{const a=P(x+f*ca-r*sa,y+f*sa+r*ca,z);return [a.x,a.y]};
+  const quad=(a,b,c,d,color,stroke)=>polygon([point(...a),point(...b),point(...c),point(...d)],color,stroke);
+  const box=(rear,front,w,h,bottom,roof,side,back)=>{
+   const l=-w/2,r=w/2;quad([rear,l,bottom],[front,l,bottom],[front,l,h],[rear,l,h],side,'#394742');
+   quad([rear,r,bottom],[front,r,bottom],[front,r,h],[rear,r,h],side,'#394742');
+   quad([rear,l,h],[front,l,h],[front,r,h],[rear,r,h],roof,'#394742');
+   quad([rear,l,bottom],[rear,r,bottom],[rear,r,h],[rear,l,h],back,'#394742');
+  };
+  quad([-half,-ww*.6,0],[half,-ww*.6,0],[half,ww*.6,0],[-half,ww*.6,0],'#283c3266');
+  box(-half,half,ww*.92,.55,.15,'#414a45','#303c39','#283533');
+  if(truck){box(-half,half-2.3,ww,hh,.55,'#dbe7e2','#a6b6b1','#b6c8be');box(half-2.3,half,ww,2.8,.55,color,'#a97439','#bb8443');
+   // Rear cargo-door split and bumper.
+   quad([-half-.015,-.035,.6],[-half-.015,.035,.6],[-half-.015,.035,hh-.1],[-half-.015,-.035,hh-.1],'#728681');
+  }else{
+   box(-half,half,ww,.83,.34,color,'#ac703b','#d38842');
+   box(-half+.5,half-.8,ww*.81,hh,.83,'#dcad71','#81989b','#677f84');
+   quad([-half+.485,-ww*.34,.93],[-half+.485,ww*.34,.93],[-half+.485,ww*.34,hh-.13],[-half+.485,-ww*.34,hh-.13],'#34535d');
+  }
+  const z=truck?.8:.54;
+  for(const r of [-ww*.35,ww*.35])quad([-half-.02,r-.19,z-.1],[-half-.02,r+.19,z-.1],[-half-.02,r+.19,z+.14],[-half-.02,r-.19,z+.14],brake?'#ff482c':'#b82223','#542629');
+  quad([-half-.025,-.24,.37],[-half-.025,.24,.37],[-half-.025,.24,.53],[-half-.025,-.24,.53],'#e7ebd5');
+ }
  function car(x,y,head,color,long=4.5,own=false){
-  const a=P(x,y);if(!vis(a,65))return;const angle=C.headingAngle(head,cam.yaw,ratio),sc=a.scale;
+  if(own&&cam.chase){rearVehicle(x,y,head,color,long);return}const a=P(x,y);if(!vis(a,65))return;const angle=C.headingAngle(head,cam.yaw,ratio),sc=a.scale;
   const l=own?Math.max(cam.chase?42+long*1.6:ratio===1?27:37,long*sc):Math.max(6,long*sc*Math.hypot(Math.cos(head+cam.yaw),ratio*Math.sin(head+cam.yaw)));
   const w=own?Math.max(cam.chase?21:ratio===1?13:17,2.2*sc):Math.max(3,1.8*sc);
   ctx.save();ctx.translate(a.x,a.y);ctx.rotate(angle);
@@ -237,8 +267,8 @@ function draw(){
  }
  if(s>.45)for(const a of traffic){const f=(a.t+elapsed*.0025*a.dir%1+1)%1,from=R.N[a.a],to=R.N[a.b],head=R.angle(a.a,a.b)+(a.dir<0?Math.PI:0);car(from[0]+(to[0]-from[0])*f+Math.sin(head)*2,from[1]+(to[1]-from[1])*f-Math.cos(head)*2,head,a.color)}
  for(let i=0;i<G.depots.length;i++){const d=depot(i),n=R.N[d.node],a=P(n[0],n[1]),x=a.x,y=a.y;if(!vis(a,100))continue;const special=t===d.node;ctx.fillStyle=special?'#f5d27a':'#4c705d';ctx.strokeStyle=special?'#fff3bc':'#edf6d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,special?13:8,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=special?'#3d3c26':'#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(special?(job.phase==='pickup'?'積':'卸'):'拠',x,y+4);
-  if(special||wide||s>1.4){ctx.font='bold 11px system-ui';const txt=d.name,w=ctx.measureText(txt).width+12;ctx.fillStyle=special?'#fff0c8':'#243f39e8';ctx.fillRect(x-w/2,y-30,w,17);ctx.fillStyle=special?'#423822':'#fff';ctx.fillText(txt,x,y-17)}}
- const own=P(p.x,p.y);ctx.strokeStyle='#f5ffceaa';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(own.x,own.y,cam.chase?24:20,cam.chase?30:20,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#eafacb27';ctx.fill();
+  if(special||wide||(!cam.chase&&s>1.4)){ctx.font='bold 11px system-ui';const txt=d.name,w=ctx.measureText(txt).width+12;ctx.fillStyle=special?'#fff0c8':'#243f39e8';ctx.fillRect(x-w/2,y-30,w,17);ctx.fillStyle=special?'#423822':'#fff';ctx.fillText(txt,x,y-17)}}
+ const own=P(p.x,p.y);if(!cam.chase){ctx.strokeStyle='#f5ffceaa';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(own.x,own.y,cam.chase?24:20,cam.chase?30:20,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#eafacb27';ctx.fill();}
  if(fleet.active){const sp=currentSpec(),long=sp.id==='trailer'?16:sp.id==='heavy'?12:sp.id==='medium'?8:sp.id==='small'?6:4.5;car(p.x,p.y,p.heading,'#eb9c47',long,true)}else{ctx.fillStyle='#273f34';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText('拠',own.x,own.y+6)}
  if(wide){ctx.fillStyle='#234039bf';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText('京都市中心部　全体地図',14,H*.37)}
  // Scale only on non-perspective map views.
@@ -247,8 +277,10 @@ function draw(){
 let drag=null;canvas.addEventListener('pointerdown',e=>{if(!wide)return;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;const scale=view().s;pan[0]-=(e.clientX-drag[0])/scale;pan[1]-=(e.clientY-drag[1])/scale;drag=[e.clientX,e.clientY]});['pointerup','pointercancel','lostpointercapture'].forEach(e=>canvas.addEventListener(e,()=>drag=null));
 let last=performance.now(),tickUI=0,tickSave=0;
 function loop(now){const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
- if(!modal&&!document.hidden&&storageOK&&fleet.active&&job&&target()!==null&&!atTarget()&&fuel>0){
-  const was=v.distance;const ret=R.advance(v,dt,{gas,brake,cruise},target(),currentSpec());fuel=Math.max(0,fuel-ret.used*currentSpec().burn/1000);if(fuel<=0){stop();toast('燃料切れです。メニューから旧セーブを保持できます。')}if(ret.arrived){stop();save();toast(job.phase==='pickup'?'集荷先に到着しました':'配送先に到着しました')}elapsed+=dt;tickSave+=dt;if(tickSave>=2){tickSave=0;save()}
+ if(!modal&&!document.hidden&&storageOK&&fleet.active&&fuel>0){
+  const ret=D.advance(v,dt,{forward:gas,reverse,brake,steer:Number(right)-Number(left)},currentSpec());
+  fuel=Math.max(0,fuel-ret.used*currentSpec().burn/1000);if(fuel<=0){stop();toast('燃料切れです。車両管理から車両を変更してください。')}
+  elapsed+=dt;tickSave+=dt;if(tickSave>=2){tickSave=0;save()}
  }
  tickUI+=dt;if(tickUI>.12){tickUI=0;refresh()}draw();requestAnimationFrame(loop)
 }

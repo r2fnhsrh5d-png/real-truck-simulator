@@ -1,7 +1,7 @@
-const CACHE="rts-v09-pwa-012";
-const ASSETS=["./index.html","./drive.html","./game.css","./game.js","./road-engine.js","./camera.js","./kyoto-game.js","./economy.js","./manifest.webmanifest","./icon192.png","./icon512.png","./legacy.html","./drive-legacy.html"];
+const CACHE="rts-v09-pwa-013";
+const ASSETS=["./index.html","./drive.html","./game.css","./game.js","./road-engine.js","./camera.js","./free-drive.js","./kyoto-game.js","./economy.js","./manifest.webmanifest","./icon192.png","./icon512.png","./legacy.html","./drive-legacy.html"];
 // Keep the installed game intact if the CDN is still serving parts of the previous release.
-const MARKERS={"./index.html":'name="rts-release" content="cache012"', "./drive.html":'name="rts-release" content="cache012"', "./game.js":"cache012 · 自車後方追従", "./game.css":"cache012 rear chase","./camera.js":"Chase camera is above and behind"};
+const MARKERS={"./index.html":'name="rts-release" content="cache013"', "./drive.html":'name="rts-release" content="cache013"', "./game.js":"cache013 · 自由運転・近接後方視点", "./game.css":"cache013 manual driving controls","./camera.js":"cache013 low rear camera","./free-drive.js":"cache013 free driving"};
 async function install(){
  const cache=await caches.open(CACHE);
  const entries=await Promise.all(ASSETS.map(async asset=>{
