@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id), G=KYOTO,R=RTSRoad,D=RTSFreeDrive,C=RTSCamera,E=RTSEconomy,B=RTSBridge,S=RTSRoadSigns, yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'), key='rts.kyoto.delivery.v2';
 const controls=['left','right','reverse','brake','gas'],canvas=$('map'),ctx=canvas.getContext('2d');
-let fleet=E.fresh(),storageOK=true,saveError='',v=D.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=4.0,wide=false,mode="chase",pan=[0,0],gas=false,reverse=false,brake=false,left=false,right=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null;
+let fleet=E.fresh(),storageOK=true,saveError='',v=D.initial(),job=null,fuel=0,completed=0,elapsed=0,zoom=4.0,wide=false,mode="top",pan=[0,0],gas=false,reverse=false,brake=false,left=false,right=false,modal=false,pendingJob=null,selectedSpec='kei',toastTimer,summary=null,camera=null;
 const cargo=['生活用品','食品・飲料','工場部品','店舗商品','建設資材','宅配荷物'];
 function activeKey(){const a=fleet.active;return a?a.kind+':'+a.specId+':'+(a.ownedId??'') : ''}
 function save(){
@@ -121,7 +121,7 @@ bindHold('reverse',()=>{reverse=true},()=>reverse=false);
 bindHold('brake',()=>{brake=true},()=>brake=false);
 bindHold('left',()=>{left=true;refresh()},()=>{left=false;refresh()});
 bindHold('right',()=>{right=true;refresh()},()=>{right=false;refresh()});
-$('zoomIn').onclick=()=>{wide=false;zoom=Math.min(6.8,zoom*1.25);pan=[0,0]};$('zoomOut').onclick=()=>{wide=false;zoom=Math.max(.7,zoom/1.3);pan=[0,0]};$('overview').onclick=$('mapBtn').onclick=()=>{wide=!wide;pan=[0,0];refresh()};$('viewMode').onclick=()=>{mode=wide?'chase':mode==='chase'?'tilt':mode==='tilt'?'top':'chase';wide=false;pan=[0,0];camera=null;try{localStorage.setItem('rts.kyoto.camera.v2',mode)}catch{}refresh()};
+$('zoomIn').onclick=()=>{wide=false;zoom=Math.min(6.8,zoom*1.25);pan=[0,0]};$('zoomOut').onclick=()=>{wide=false;zoom=Math.max(.7,zoom/1.3);pan=[0,0]};$('overview').onclick=$('mapBtn').onclick=()=>{wide=!wide;pan=[0,0];refresh()};$('viewMode').onclick=()=>{mode='top';wide=false;pan=[0,0];camera=null;refresh()};
 $('primary').onclick=()=>{if(!fleet.active)showFleet(false);else if(atTarget()){job.phase==='pickup'?loadCargo():unloadCargo()}};
 $('jobs').onclick=showJobs;$('fleet').onclick=()=>showFleet(false);$('home').onclick=showOffice;$('menu').onclick=showMenu;$('close').onclick=exitModal;
 $('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))exitModal()});
@@ -135,7 +135,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();sav
 window.addEventListener('storage',e=>{if(e.key===B.key){stop();storageOK=false;saveError='別のRTS画面でセーブが更新されました。再読込してください。';toast(saveError);refresh()}});
 function refresh(){
  const t=target(),at=atTarget(),a=fleet.active,spec=a?currentSpec():null,rem=t!==null?routeRemaining():null,near=nearDepot();
- $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent=wide?'後方へ':mode==='chase'?'後方':mode==='tilt'?'北固定':'真上';$('viewMode').setAttribute('aria-label',wide||mode==='top'?'自車後方追従へ切替':mode==='chase'?'北固定斜め俯瞰へ切替':'真上俯瞰へ切替');const pose=D.pose(v),heading=pose.heading,reg=S.roadAt(pose);$('regulation').hidden=!reg||(!reg.limit&&!reg.oneway&&!reg.name);$('roadLimit').hidden=!reg?.limit;$('roadLimit').textContent=reg?.limit??'';$('roadRule').textContent=reg?[reg.name,reg.oneway?(reg.wrongWay?'一方通行・逆方向':'一方通行'):''].filter(Boolean).join(' ｜ '):'';$('regulation').classList.toggle('wrong-way',!!reg?.wrongWay);$('headingText').textContent='車両：'+cardinal(heading);$('compassMode').textContent=wide||mode!=='chase'?'北固定':'自車基準';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(Math.abs(v.speed));
+ $('overview').textContent=wide?'追従':'全体';$('viewMode').textContent='真上';$('viewMode').setAttribute('aria-label','真上俯瞰へ戻る');const pose=D.pose(v),heading=pose.heading,reg=S.roadAt(pose);$('regulation').hidden=!reg||(!reg.limit&&!reg.oneway&&!reg.name);$('roadLimit').hidden=!reg?.limit;$('roadLimit').textContent=reg?.limit??'';$('roadRule').textContent=reg?[reg.name,reg.oneway?(reg.wrongWay?'一方通行・逆方向':'一方通行'):''].filter(Boolean).join(' ｜ '):'';$('regulation').classList.toggle('wrong-way',!!reg?.wrongWay);$('headingText').textContent='車両：'+cardinal(heading);$('compassMode').textContent=wide||mode!=='chase'?'北固定':'自車基準';$('cash').textContent=yen(fleet.balance);$('location').textContent='京都市 | '+(near.d<100?depot(near.i).name+'付近':'市街地');$('speed').textContent=Math.round(Math.abs(v.speed));
  $('vehicleName').textContent=spec?.name??'車両なし';$('fuel').textContent=spec?'燃料 '+fuel.toFixed(1)+' L':'燃料 --';$('gear').textContent=!a?'P':v.speed<-.1||reverse?'R':v.speed>.1||gas?'D':'N';const m=540+Math.floor(elapsed/8);$('clock').textContent=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
  $('stage').textContent=!job?(a?'自由走行':'営業所'):job.phase==='pickup'?'集荷へ移動':job.phase==='delivery'?'配送中':'配送完了';
  $('jobTitle').textContent=job?(job.phase==='done'?'配送完了':depot(job.phase==='pickup'?job.pickup:job.drop).name):a?'自由走行中':'車両を選択';
@@ -334,6 +334,7 @@ function loop(now){const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now;
  }
  tickUI+=dt;if(tickUI>.12){tickUI=0;refresh()}if(now-lastDraw>=30){lastDraw=now;draw()}requestAnimationFrame(loop)
 }
-try{const preferred=localStorage.getItem('rts.kyoto.camera.v2');if(['chase','tilt','top'].includes(preferred))mode=preferred}catch{}load();refresh();if(saveError)toast(saveError);requestAnimationFrame(loop);
+// v1.0: preserve the stored camera preference for future releases.
+load();refresh();if(saveError)toast(saveError);requestAnimationFrame(loop);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast('オフライン保存を開始できませんでした。オンラインで遊べます。'))}
 })();
